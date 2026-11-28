@@ -39,6 +39,15 @@ function syncDaily(){
     AND.saveDaily(JSON.stringify({on:!!daily.on,h:daily.h,m:daily.m,key:getKey(),models:JSON.stringify(ms),prompt:dailyPrompt()}));
   }catch(e){}},400);
 }
+/* gusti e allergie */
+let pf=store.get('cc-pref',null);if(!pf||typeof pf!=='object')pf={};['all','no','si'].forEach(k=>{if(!Array.isArray(pf[k]))pf[k]=[]});
+function prefsText(){
+  const L=[];
+  if(pf.all.length)L.push(`ALLERGIE E INTOLLERANZE (vincolo ASSOLUTO di sicurezza, prevale su tutte le altre regole): non usare MAI ${pf.all.join(', ')}, nemmeno come ingrediente secondario, derivato, condimento o guarnizione. Escludi anche i prodotti che li contengono (per esempio burro, formaggi e panna per il lattosio; pasta, pane e farina di frumento per il glutine; maionese per le uova). Se un ingrediente del magazzino li contiene, ignoralo.`);
+  if(pf.no.length)L.push(`NON MI PIACCIONO, non usarli: ${pf.no.join(', ')}.`);
+  if(pf.si.length)L.push(`MI PIACCIONO, preferiscili quando ha senso: ${pf.si.join(', ')}.`);
+  return L.length?L.join('\n')+'\n':'';
+}
 const saveSaved=()=>{store.set('cc-saved',saved);$('#c-sav').textContent=saved.length};
 
 /* ---------- schede ---------- */
@@ -66,6 +75,7 @@ function route(){
   if(v==='spesa')renderSpesa();
   setHead(v);
   cartBar();
+  maybeTour(v);booted=true;
 }
 addEventListener('hashchange',route);
 
@@ -266,8 +276,11 @@ function burst(el,cols){
 }
 function usesLine(){
   const avail=mag.filter(x=>num(x.q)>0);
-  $('#uses').innerHTML=avail.length?`Userò il tuo magazzino: ${avail.length} ingredienti (${esc(avail.slice(0,6).map(x=>x.n).join(', '))}${avail.length>6?'…':''}). <a href="#magazzino">Modifica</a>`:'Il magazzino è vuoto: <a href="#magazzino">aggiungi i tuoi ingredienti</a> prima di creare le ricette.';
+  const ex=[...pf.all,...pf.no];
+  $('#uses').innerHTML=(avail.length?`Userò il tuo magazzino: ${avail.length} ingredienti (${esc(avail.slice(0,6).map(x=>x.n).join(', '))}${avail.length>6?'…':''}). <a href="#magazzino">Modifica</a>`:'Il magazzino è vuoto: <a href="#magazzino">aggiungi i tuoi ingredienti</a> prima di creare le ricette.')
+    +(ex.length?`<span class="ex">Escludo sempre: ${esc(ex.join(', '))} · <button type="button" class="lnk" data-gusti>Modifica</button></span>`:'');
 }
+$('#uses').addEventListener('click',e=>{if(e.target.closest('[data-gusti]'))openGusti()});
 
 /* ---------- motore AI ---------- */
 let claudeSample=null;
@@ -412,7 +425,7 @@ REGOLE OBBLIGATORIE, da rispettare tutte:
 6. QUANTITÀ: non usare mai più della quantità che ho di un ingrediente. Non serve usare tutto il magazzino.
 7. STILE: ${stile}.${wish?`\n8. RICHIESTA PARTICOLARE: ${wish}.`:''}
 ${shown.length?`Non ripetere queste ricette già proposte e cambia tipo di piatto: ${shown.join('; ')}.\n`:''}
-Se le regole insieme rendono impossibile una ricetta (per esempio un dolce vegano senza ingredienti adatti), proponi comunque la soluzione più vicina e spiega cosa non hai potuto rispettare nel campo "nota". Altrimenti lascia "nota" vuota.
+${prefsText()}Se le regole insieme rendono impossibile una ricetta (per esempio un dolce vegano senza ingredienti adatti), proponi comunque la soluzione più vicina e spiega cosa non hai potuto rispettare nel campo "nota". Altrimenti lascia "nota" vuota.
 Procedimento in massimo 6 passaggi brevi e chiari per ogni portata. "tipo" deve essere esattamente una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
 Per ogni ingrediente indica quantità a crudo come numero "q" e unità "u" tra "g", "ml" o "pz", e le kcal di quella quantità con valori realistici. Per sale, pepe e spezie usa q 0 e u "q.b.". Usa per "nome" lo stesso nome del mio magazzino quando l'ingrediente viene da lì.
 VELOCITÀ: rispondi subito, senza cercare la soluzione perfetta. Se i vincoli sono stretti (poche calorie o pochi ingredienti) scegli piatti semplici e porzioni piccole: i grammi esatti per le calorie li ricalcola l'app.
@@ -451,6 +464,35 @@ function flatten(r){
     r.passaggi=r.portate.flatMap(p=>Array.isArray(p.passaggi)?p.passaggi:[]);
   }
   return r;
+}
+const ALG={
+  'glutine':{k:[...GLUTEN,'frumento','grano','segale','pancarr','focacc'],ex:/senza glutine|di riso|di mais|di ceci|saraceno|di quinoa|di mandorl|di cocco/},
+  'lattosio':{k:LACTO,ex:/senza lattosio|vegetal|di soia|di riso|di avena|di mandorl|di cocco|di arachid/},
+  'uova':{k:['uov','tuorl','album','maiones','frittat','omelette']},
+  'frutta a guscio':{k:['noci','noce','mandorl','nocciol','pistacch','anacard','pinol','macadamia','pecan'],ex:/moscata|cocco/},
+  'arachidi':{k:['arachid']},
+  'pesce':{k:['pesce','tonno','salmon','merluzz','orata','branzin','acciug','alici','sgombr','sardin','sarde','baccal','spigol','trota','nasell','sogliol','platess','surimi']},
+  'crostacei':{k:['gamber','scamp','aragost','astic','granchi','mazzancoll']},
+  'molluschi':{k:['cozz','vongol','calamar','polpo','polip','seppi','totan','ostric','capesant','moscardin']},
+  'soia':{k:['soia','tofu','edamame','tempeh','miso','tamari']},
+  'sesamo':{k:['sesam','tahin']},
+  'sedano':{k:['sedan']},
+  'senape':{k:['senap']}
+};
+const hitTerm=(n,t)=>{const x=norm(t);return !!x&&(n.includes(x)||sameIng(n,t))};
+function allergyHits(names){
+  const out=[];
+  pf.all.forEach(a=>{
+    const d=ALG[norm(a)];
+    const hit=names.filter(n=>{
+      if(!d)return hitTerm(n,a);
+      if(d.ex&&d.ex.test(n))return false;
+      const tk=n.split(/[^a-z0-9]+/);
+      return d.k.some(kw=>kw.includes(' ')?n.includes(kw):tk.some(t=>t.startsWith(kw)));
+    });
+    if(hit.length)out.push([a,[...new Set(hit)]]);
+  });
+  return out;
 }
 function verify(r,set){
   const warns=[];let fixed='';
@@ -495,6 +537,10 @@ function verify(r,set){
   if(set.dieta==='senza glutine')viol=bad(GLUTEN);
   if(set.dieta==='senza lattosio')viol=bad(LACTO);
   if(viol.length)warns.push(`non adatto a dieta ${set.dieta}: ${[...new Set(viol)].join(', ')}`);
+  /* allergie e gusti */
+  allergyHits(names).reverse().forEach(([a,l])=>warns.unshift(`Allergia (${a}): contiene ${l.join(', ')}`));
+  const dn=[...new Set(names.filter(n=>pf.no.some(d=>hitTerm(n,d))))];
+  if(dn.length)warns.push(`contiene cose che non ti piacciono: ${dn.join(', ')}`);
   if(r.nota)warns.push(String(r.nota));
   r.check={warns,fixed};
   return r;
@@ -514,7 +560,8 @@ function card(r,mode){
     <div class="kdisc" aria-label="${esc(sum)} chilocalorie"><div><b>${esc(sum)}</b><small>kcal</small></div></div></div>
     ${mode==='saved'&&r.data?`<div class="date">Salvata il ${esc(new Date(r.data).toLocaleDateString('it-IT',{day:'numeric',month:'long'}))}${r.cucinata?` · cucinata ${esc(r.cucinata)} ${r.cucinata===1?'volta':'volte'}`:''}</div>`:''}
     <p>${esc(r.descrizione)}</p>
-    ${r.check?(r.check.warns.length?`<div class="chk warn"><b>Attenzione</b>${r.check.warns.map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:`<div class="chk ok">Rispetta le tue impostazioni${r.check.fixed?` · ${esc(r.check.fixed)}`:''}</div>`):''}
+    ${r.check&&r.check.warns.some(w=>w.startsWith('Allergia'))?`<div class="chk alg" role="alert"><b>Attenzione alle allergie</b>${r.check.warns.filter(w=>w.startsWith('Allergia')).map(w=>`<div>${esc(w.replace(/^Allergia \((.*?)\)/,(m,a)=>cap1(a)))}</div>`).join('')}</div>`:''}
+    ${r.check?(r.check.warns.some(w=>!w.startsWith('Allergia'))?`<div class="chk warn"><b>Attenzione</b>${r.check.warns.filter(w=>!w.startsWith('Allergia')).map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:`<div class="chk ok">Rispetta le tue impostazioni${r.check.fixed?` · ${esc(r.check.fixed)}`:''}</div>`):''}
     ${target?`<div class="goal"><span>${esc(real)}% del tuo obiettivo di ${esc(target)} kcal</span>
     <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`:''}
     <div class="macro"><div><span><b>${esc(Math.round(num(r.proteine_g)))} g</b>proteine</span></div><div><span><b>${esc(Math.round(num(r.carboidrati_g)))} g</b>carboidrati</span></div><div><span><b>${esc(Math.round(num(r.grassi_g)))} g</b>grassi</span></div></div>
@@ -659,7 +706,7 @@ REGOLE OBBLIGATORIE:
 6. QUANTITÀ: non usare più della quantità che ho di un ingrediente, contando pranzo e cena insieme.
 7. STILE: ${stile}.
 8. NON riproporre questi piatti dei giorni scorsi: {{EVITA}}.
-Se le regole rendono impossibile un pasto, proponi la soluzione più vicina e spiegalo nel campo "nota", altrimenti lascia "nota" vuota.
+${prefsText()}Se le regole rendono impossibile un pasto, proponi la soluzione più vicina e spiegalo nel campo "nota", altrimenti lascia "nota" vuota.
 Procedimento in massimo 6 passaggi brevi per ogni portata. "tipo" deve essere una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
 Per ogni ingrediente indica quantità a crudo come numero "q" e unità "u" tra "g", "ml" o "pz", e le kcal di quella quantità. Per sale, pepe e spezie usa q 0 e u "q.b.". Usa per "nome" lo stesso nome del mio magazzino quando l'ingrediente viene da lì.
 VELOCITÀ: rispondi subito, senza cercare la soluzione perfetta. Se i vincoli sono stretti (poche calorie o pochi ingredienti) scegli piatti semplici e porzioni piccole: i grammi esatti per le calorie li ricalcola l'app.
@@ -772,6 +819,166 @@ $('#testnot').addEventListener('click',()=>{if(!AND){toast('Le notifiche funzion
 $('#mkday').addEventListener('click',()=>{closePanel();setTimeout(openOggi,350)});
 $('#gokey').addEventListener('click',()=>{closePanel();setTimeout(()=>{if(location.hash!=='#crea')location.hash='#crea';setTimeout(()=>{$('#set').open=true;$('#set').scrollIntoView({behavior:'smooth',block:'center'})},800)},350)});
 
+/* gusti e allergie: editor */
+const IC_ALL='<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.8 1.8 20.6h20.4Zm-1.1 6.4h2.2v5.9h-2.2Zm0 7.4h2.2v2.1h-2.2Z"/></svg>';
+const IC_NO='<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 2.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2Z"/><rect x="10.9" y="3.4" width="2.2" height="17.2" rx="1.1" transform="rotate(-45 12 12)"/></svg>';
+const IC_SI='<svg viewBox="0 0 24 24"><path d="M12 20.6 4.3 13A4.9 4.9 0 0 1 12 6.7a4.9 4.9 0 0 1 7.7 6.3Z"/></svg>';
+const PF={
+  all:{t:'Allergie e intolleranze',d:'Non li userò mai, né nelle ricette né nel menu del giorno. Se una ricetta li contiene comunque, te lo segnalo.',ic:IC_ALL,c:'var(--red)',g:'#fff',ct:'#fff',ph:'Altro, es. kiwi',pre:['glutine','lattosio','uova','frutta a guscio','arachidi','pesce','crostacei','molluschi','soia','sesamo','sedano','senape']},
+  no:{t:'Non mi piace',d:'Cerco di non usarli.',ic:IC_NO,c:'var(--ora)',g:'#1a1000',ct:'#1a1000',ph:'Altro, es. cavolfiore',pre:['funghi','cipolla','aglio','peperoni','melanzane','olive','capperi','acciughe','coriandolo','piccante']},
+  si:{t:'Mi piace',d:'Li preferisco quando ha senso.',ic:IC_SI,c:'var(--pink)',g:'#4a1424',ct:'#3a0f1c',ph:'Altro, es. zucca',pre:['pollo','pesce','legumi','pasta','riso','verdure','formaggi','uova','cucina asiatica','dolci']}
+};
+const cap1=s=>String(s).charAt(0).toUpperCase()+String(s).slice(1);
+function savePf(){store.set('cc-pref',pf);syncDaily();usesLine()}
+function renderPf(){
+  $('#pfgroup').innerHTML=Object.entries(PF).map(([k,d])=>{
+    const sel=pf[k],extra=sel.filter(x=>!d.pre.includes(x));
+    return `<div class="st-block" data-pf="${k}" style="--cc:${d.c};--ct:${d.ct}">
+      <div class="pf-head"><span class="st-ic" style="--c:${d.c};--g:${d.g}" aria-hidden="true">${d.ic}</span><div class="st-txt"><b>${d.t}</b><span>${d.d}</span></div></div>
+      <div class="chips" role="group" aria-label="${d.t}">${d.pre.map(x=>`<button type="button" class="chip" data-v="${esc(x)}" aria-pressed="${sel.includes(x)}">${esc(cap1(x))}</button>`).join('')}${extra.map(x=>`<button type="button" class="chip" data-v="${esc(x)}" aria-pressed="true" aria-label="Togli ${esc(x)}">${esc(cap1(x))}<span class="rm" aria-hidden="true">×</span></button>`).join('')}</div>
+      <form class="pf-add" autocomplete="off"><input type="text" placeholder="${d.ph}" aria-label="Aggiungi a: ${d.t}"><button type="submit" class="btn-ghost">Aggiungi</button></form>
+    </div>`}).join('');
+}
+function pfToggle(k,v,on){
+  pf[k]=pf[k].filter(x=>x!==v);if(on)pf[k].push(v);
+  if(on&&(k==='no'||k==='si')){const o=k==='no'?'si':'no';pf[o]=pf[o].filter(x=>x!==v)}
+  savePf();
+}
+$('#pfgroup').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;const k=b.closest('[data-pf]').dataset.pf,v=b.dataset.v;
+  const on=b.getAttribute('aria-pressed')!=='true';pfToggle(k,v,on);
+  if(!PF[k].pre.includes(v)&&!on){b.remove();return}
+  if(on&&(k==='no'||k==='si')){renderPf();return}
+  b.setAttribute('aria-pressed',String(on));
+});
+$('#pfgroup').addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,k=f.closest('[data-pf]').dataset.pf,inp=f.querySelector('input');
+  const vals=inp.value.split(/[,;]/).map(s=>s.trim().toLowerCase()).filter(Boolean);if(!vals.length)return;
+  vals.forEach(v=>{if(!pf[k].includes(v))pfToggle(k,v,true)});
+  renderPf();const ni=$(`[data-pf="${k}"] .pf-add input`);if(ni)ni.focus();
+  toast(k==='all'?'Allergia salvata: non lo userò mai':'Gusti aggiornati');
+});
+function openGusti(){openSettings();setTimeout(()=>{const g=$('#gusti');if(g)g.scrollIntoView({behavior:'smooth',block:'start'})},450)}
+
+/* ---------- tutorial ---------- */
+const TOURS={
+  spesa:[
+    {t:'Lista della spesa',p:'Qui scrivi cosa comprare e, quando fai la spesa, con un tocco i prodotti passano nel magazzino. Ti mostro come.'},
+    {sel:'#sadd',t:'Scrivi cosa ti serve',p:'Scrivi un prodotto e premi Aggiungi. Puoi metterne tanti insieme separati da virgola: «latte, uova, pane». La quantità è facoltativa.'},
+    {sel:'#ssugg',t:'Suggerimenti automatici',p:'Qui trovi quello che è finito o sta per finire nel magazzino. Toccalo per metterlo in lista.'},
+    {sel:'#slist',t:'Spunta mentre compri',p:'Tocca il cerchio quando metti un prodotto nel carrello. Alla fine premi «Metti nel magazzino»: i prodotti passano nel magazzino da soli.'},
+    {sel:'#copia-spe',t:'Condividi la lista',p:'Copia la lista e incollala dove vuoi, per esempio su WhatsApp.'}
+  ],
+  magazzino:[
+    {t:'Benvenuto in Cosa cucino',p:'Questo è il tuo magazzino: tutto quello che hai in frigo e in dispensa. Le ricette partono da qui.'},
+    {sel:'#fadd',t:'Aggiungi quello che hai',p:'Scrivi l\'ingrediente, la quantità e l\'unità. Se c\'è già, le quantità si sommano.'},
+    {sel:'#sugg',t:'Aggiunte rapide',p:'Un tocco e aggiungi gli ingredienti più comuni con una quantità tipica.'},
+    {sel:'#inv',t:'Il tuo magazzino',p:'Cambia quantità e unità direttamente qui. Il pallino rosso vuol dire che sta per finire. Con × lo togli, e puoi sempre annullare.'},
+    {sel:'.tabs',t:'Le quattro sezioni',p:'Spesa, Magazzino, Crea e Salvate. I numeri dicono quanti elementi ci sono in ognuna.'},
+    {sel:'#opengear',t:'Impostazioni',p:'Qui imposti allergie e gusti, le calorie, la notifica del menu del giorno e rivedi questi tutorial quando vuoi.'}
+  ],
+  crea:[
+    {t:'Crea ricette',p:'Qui l\'AI inventa ricette nuove con quello che hai nel magazzino, per una persona.'},
+    {sel:'#today',t:'Il menu di oggi',p:'Un pranzo e una cena sani pensati per te. Tocca un riquadro per leggere la ricetta completa.'},
+    {sel:'.kcal',t:'Le calorie',p:'Scegli quante calorie vuoi per questo pasto: le dosi si adattano da sole.'},
+    {sel:'#meals',t:'Le portate',p:'Scegline una o più. Se ne scegli più di una, creo un menu completo che sta bene insieme.'},
+    {sel:'.opts',t:'Tempo, dieta e spesa',p:'Decidi quanto tempo hai, se segui una dieta e quanti ingredienti sei disposto a comprare.'},
+    {sel:'.extra',t:'Hai un desiderio?',p:'Scrivi cosa ti va: «qualcosa di caldo», «usa le zucchine», «niente forno»…'},
+    {sel:'#crea',t:'Crea!',p:'Ricevi 3 proposte nuove. Se non ti convincono, chiedine altre 3 diverse. Quelle che ti piacciono salvale con un tocco.'},
+    {sel:'#set',t:'Collegamento AI',p:'Le ricette le scrive Google Gemini: qui inserisci la chiave gratuita, una volta sola.'}
+  ],
+  salvate:[
+    {t:'Ricette salvate',p:'Qui trovi le ricette che ti sono piaciute, sempre pronte da rifare.'},
+    {sel:'#cerca-sav',t:'Cerca',p:'Cerca per nome o per ingrediente.'},
+    {sel:'#saved',t:'Le tue ricette',p:'«L\'ho cucinata» toglie dal magazzino gli ingredienti usati. «Aggiungi alla spesa» mette in lista quelli che mancano.'}
+  ]
+};
+let seenT=store.get('cc-tut',{});if(!seenT||typeof seenT!=='object')seenT={};
+let tour=null,booted=false;
+function visEl(sel){const e=document.querySelector(sel);if(!e||e.hidden||e.closest('[hidden]'))return null;const r=e.getBoundingClientRect();return r.width>4&&r.height>4?e:null}
+function maybeTour(v){
+  if(seenT[v])return;clearTimeout(maybeTour.tm);
+  maybeTour.tm=setTimeout(()=>{if(curView===v&&!seenT[v])startTour(v)},booted?1150:2500);
+}
+function startTour(v){
+  if(tour||panel||!TOURS[v]||curView!==v||!$('#sheet').hidden)return;
+  const steps=TOURS[v].filter(s=>!s.sel||visEl(s.sel));if(!steps.length)return;
+  seenT[v]=true;store.set('cc-tut',seenT);
+  tour={v,steps,i:0,opener:document.activeElement};
+  const t=$('#tour');t.hidden=false;t.classList.add('first');document.body.classList.add('noscroll');
+  try{history.pushState({cc:'tour'},'')}catch(e){}
+  requestAnimationFrame(()=>t.classList.add('on'));
+  showStep(0);
+  setTimeout(()=>t.classList.remove('first'),450);
+}
+function showStep(i){
+  if(!tour)return;tour.i=i;const s=tour.steps[i],n=tour.steps.length,tip=$('#tourtip');
+  $('#tour-k').textContent=`${TITLES[tour.v]} · ${i+1} di ${n}`;
+  $('#tour-t').textContent=s.t;$('#tour-p').textContent=s.p;
+  $('#tour-dots').innerHTML=tour.steps.map((x,k)=>`<i class="${k===i?'on':''}"></i>`).join('');
+  tip.querySelector('[data-tour=prev]').hidden=i===0;
+  tip.querySelector('[data-tour=next]').textContent=i===n-1?'Ho capito':'Avanti';
+  tip.classList.remove('in');
+  const el=s.sel&&document.querySelector(s.sel);
+  if(el){const r=el.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-230)scrollTo({top:Math.max(0,scrollY+r.top-Math.max(80,innerHeight*.18)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+  setTimeout(()=>{placeTour();const b=tip.querySelector('[data-tour=next]');if(b)b.focus({preventScroll:true})},el?360:30);
+}
+function placeTour(){
+  if(!tour)return;const s=tour.steps[tour.i],el=s.sel&&document.querySelector(s.sel);
+  const tip=$('#tourtip'),hole=$('#tourhole'),vw=innerWidth,vh=innerHeight,tw=tip.offsetWidth,th=tip.offsetHeight;
+  const ov=$('#tour');
+  if(!el){hole.classList.add('none');ov.classList.add('dim');
+    tip.dataset.arrow='none';tip.style.top=Math.max(12,(vh-th)/2)+'px';tip.style.left=Math.max(12,(vw-tw)/2)+'px';tip.classList.add('in');return}
+  hole.classList.remove('none');ov.classList.remove('dim');
+  const r=el.getBoundingClientRect(),pad=8;
+  let top=Math.max(6,r.top-pad),left=Math.max(6,r.left-pad);
+  let w=Math.min(r.right+pad,vw-6)-left,h=Math.min(r.bottom+pad,vh-6)-top;
+  h=Math.min(h,vh*.5);
+  Object.assign(hole.style,{top:top+'px',left:left+'px',width:w+'px',height:h+'px'});
+  const below=top+h+16;let tt;
+  if(vh-below-12>=th){tt=below;tip.dataset.arrow='up'}
+  else if(top-16-12>=th){tt=top-16-th;tip.dataset.arrow='down'}
+  else{tt=vh-th-12;tip.dataset.arrow='none'}
+  const cx=left+w/2;let tl=Math.max(12,Math.min(vw-tw-12,cx-tw/2));
+  tip.style.top=tt+'px';tip.style.left=tl+'px';tip.style.setProperty('--ax',Math.max(22,Math.min(tw-22,cx-tl))+'px');
+  tip.classList.add('in');
+}
+function endTour(fromPop){
+  if(!tour)return;const op=tour.opener;tour=null;
+  const t=$('#tour');t.classList.remove('on');$('#tourtip').classList.remove('in');
+  setTimeout(()=>{if(!tour)t.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:260);
+  if(!panel)document.body.classList.remove('noscroll');
+  if(!fromPop&&history.state&&history.state.cc==='tour'){try{history.back()}catch(e){}}
+  if(op&&op.focus)try{op.focus({preventScroll:true})}catch(e){}
+}
+$('#tour').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tour]');if(!b||!tour)return;const a=b.dataset.tour;
+  if(a==='end')endTour();
+  if(a==='prev'&&tour.i>0)showStep(tour.i-1);
+  if(a==='next'){if(tour.i<tour.steps.length-1)showStep(tour.i+1);else endTour()}
+});
+addEventListener('resize',()=>{if(tour)placeTour()});
+addEventListener('scroll',()=>{if(tour)requestAnimationFrame(placeTour)},{passive:true});
+document.addEventListener('keydown',e=>{
+  if(!tour)return;
+  if(e.key==='Escape'){e.preventDefault();endTour()}
+  else if(e.key==='ArrowRight'){e.preventDefault();$('#tourtip [data-tour=next]').click()}
+  else if(e.key==='ArrowLeft'&&tour.i>0){e.preventDefault();showStep(tour.i-1)}
+  else if(e.key==='Tab'){const f=[...$('#tourtip').querySelectorAll('button')].filter(x=>!x.hidden);const i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}
+});
+const TUTC={spesa:['var(--ora)','#1a1000'],magazzino:['var(--yel)','#2a2100'],crea:['var(--red)','#fff'],salvate:['var(--pink)','#4a1424']};
+const CHEV='<svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function renderTut(){
+  $('#tutlist').innerHTML=VIEWS.map(v=>`<button type="button" class="st-row st-link" data-tut="${v}"><span class="st-ic" style="--c:${TUTC[v][0]};--g:${TUTC[v][1]}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8l10.2-6.4Z"/></svg></span><span class="st-txt"><b>${TITLES[v]}</b><span>${TOURS[v].length} passaggi${seenT[v]?' · già visto':''}</span></span>${CHEV}</button>`).join('')
+    +`<button type="button" class="st-row st-link" data-tut="reset"><span class="st-ic" style="--c:#8a8580" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 1-7.1 9.9l2.2-.8A5.2 5.2 0 1 0 8.3 8.3L10.5 10.5H4V4l2.6 2.6A7.5 7.5 0 0 1 12 4.5Z"/></svg></span><span class="st-txt"><b>Rivedi i tutorial da capo</b><span>Ripartono da soli la prima volta che apri ogni sezione</span></span>${CHEV}</button>`;
+}
+$('#tutlist').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tut]');if(!b)return;const v=b.dataset.tut;
+  if(v==='reset'){seenT={};store.set('cc-tut',seenT);renderTut();closePanel();setTimeout(()=>maybeTour(curView),400);toast('Tutorial riattivati');return}
+  closePanel();const same=curView===v;
+  setTimeout(()=>{if(!same)location.hash='#'+v;setTimeout(()=>{if(curView===v)startTour(v)},same?150:1150)},380);
+});
+
 /* pannelli a tutto schermo (impostazioni e ricetta del menu di oggi) */
 let panel=null,panelTm=null,opener=null;
 function openPanel(id){
@@ -789,11 +996,11 @@ function closePanel(fromPop){
   if(!fromPop&&history.state&&history.state.cc){try{history.back()}catch(e){}}
   if(opener&&opener.focus)opener.focus({preventScroll:true});
 }
-function openSettings(){renderSettings();openPanel('settings')}
+function openSettings(){renderSettings();renderPf();renderTut();openPanel('settings')}
 const closeSettings=closePanel;
 $('#opengear').addEventListener('click',openSettings);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closePanel()));
-addEventListener('popstate',()=>{if(panel)closePanel(true)});
+addEventListener('popstate',()=>{if(panel)closePanel(true);if(tour)endTour(true)});
 document.querySelectorAll('.settings .st-body').forEach(b=>b.addEventListener('scroll',e=>e.target.closest('.st-panel').querySelector('.st-head').classList.toggle('shadow',e.target.scrollTop>4),{passive:true}));
 document.addEventListener('keydown',e=>{
   if(!panel)return;
