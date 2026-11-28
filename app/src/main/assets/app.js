@@ -729,13 +729,14 @@ function renderSettings(){
   $('#timerow').classList.toggle('off',!daily.on);
   $('#kstate').textContent=getKey()?'Collegata e pronta':(claudeSample?'Attiva in Claude':'Da impostare: tocca per collegarla');
   const ns=$('#nstate');
-  if(!AND){ns.textContent='Le notifiche funzionano nell\'app Android. Qui puoi creare il menu di oggi con il pulsante qui sotto.';$('#exactnote').hidden=true;return}
+  if(!AND){ns.textContent='Le notifiche funzionano nell\'app Android. Qui puoi creare il menu di oggi con il pulsante qui sotto.';$('#exactnote').hidden=true;$('#batnote').hidden=true;return}
   const s=AND.notif();
   if(!daily.on)ns.textContent='Spenta';
   else if(s==='ok')ns.textContent=`Attiva: ogni giorno alle ${pad(daily.h)}:${pad(daily.m)}`+(getKey()?'':' · serve il collegamento AI');
   else if(s==='ask')ns.innerHTML='Serve il permesso per mostrare le notifiche. <button type="button" class="btn-ghost sm" id="asknot">Consenti</button>';
   else ns.innerHTML='Le notifiche dell\'app sono bloccate. <button type="button" class="btn-ghost sm" id="opennot">Attivale</button>';
   $('#exactnote').hidden=!daily.on||AND.exactOk();
+  $('#batnote').hidden=!daily.on||AND.batteryOk();
 }
 $('#opt-kcal').addEventListener('change',e=>{useKcal=e.target.checked;store.set('cc-usekcal',useKcal);applyKcal();syncDaily();toast(useKcal?'Calorie attive nelle ricette':'Calorie spente: porzioni normali per una persona')});
 $('#opt-daily').addEventListener('change',e=>{
@@ -750,7 +751,9 @@ $('#settings').addEventListener('click',e=>{
   if(e.target.closest('#asknot'))AND.askNotif();
   if(e.target.closest('#opennot'))AND.openNotifSettings();
   if(e.target.closest('#openexact'))AND.openExact();
+  if(e.target.closest('#openbat'))AND.openBattery();
 });
+$('#testlater').addEventListener('click',()=>{if(!AND){toast('Le notifiche funzionano nell\'app Android');return}if(AND.notif()!=='ok'){AND.askNotif();return}AND.testLater();toast('Ora chiudi l\'app: tra 1 minuto arriva la notifica')});
 $('#testnot').addEventListener('click',()=>{if(!AND){toast('Le notifiche funzionano nell\'app Android');return}if(AND.notif()!=='ok'){AND.askNotif();return}AND.testNotify();toast('Notifica inviata: guarda in alto sul telefono')});
 $('#mkday').addEventListener('click',()=>{closePanel();setTimeout(openOggi,350)});
 $('#gokey').addEventListener('click',()=>{closePanel();setTimeout(()=>{if(location.hash!=='#crea')location.hash='#crea';setTimeout(()=>{$('#set').open=true;$('#set').scrollIntoView({behavior:'smooth',block:'center'})},800)},350)});
