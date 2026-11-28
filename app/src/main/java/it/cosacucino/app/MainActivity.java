@@ -202,6 +202,16 @@ public class MainActivity extends Activity {
       });
     }
 
+    /* Elimina tutti i dati salvati dall'app nativa e annulla notifiche e sveglie. */
+    @JavascriptInterface
+    public void wipe() {
+      Context c = getApplicationContext();
+      Daily.prefs(c).edit().clear().commit();
+      Daily.schedule(c);
+      NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+      if (nm != null) nm.cancelAll();
+    }
+
     @JavascriptInterface
     public void testLater() {
       Daily.scheduleTest(getApplicationContext(), 60000L);
