@@ -321,14 +321,26 @@ function ordered(list){
   const seq=[ok,lite[0],...stable,lite[1],...others.slice().reverse(),...lite.slice(2)].filter(Boolean);
   return [...new Set(seq)].filter(x=>list.includes(x)||x===ok);
 }
+/* velocità: senza questo i modelli “pensano” a lungo quando i vincoli sono stretti (poche calorie, pochi ingredienti).
+   2.5: ragionamento spento; dalla serie 3 in poi: ragionamento basso. Le dosi esatte le sistema comunque verify(). */
+const TIMEOUT=60000;
+function thinkCfg(m){
+  const v=parseFloat((String(m).match(/^gemini-(\d+(?:\.\d+)?)/)||[])[1]||'0');
+  if(v>=2.5&&v<3)return {thinkingBudget:0};
+  if(v>=3)return {thinkingLevel:'low'};
+  return null;
+}
 async function askGemini(prompt,onTry){
   const list=ordered(await models());let last=null;const log=[];
   for(const m of list.slice(0,7)){
     if(onTry)onTry(m);
     const t0=Date.now();
     try{
-      const r=await fetchT(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})},100000);
+      const call=think=>fetchT(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1,...(think?{thinkingConfig:think}:{})}})},TIMEOUT);
+      let r=await call(thinkCfg(m));
+      /* se il modello non accetta l'impostazione del ragionamento, riprovo senza */
+      if(r.status===400&&thinkCfg(m)){const msg=await gErr(r.clone());if(/think/i.test(msg))r=await call(null)}
       const secs=Math.round((Date.now()-t0)/1000);
       if(r.ok){
         const j=await r.json();const c=j.candidates&&j.candidates[0];
@@ -343,7 +355,7 @@ async function askGemini(prompt,onTry){
       if(r.status===503||r.status===429)await new Promise(res=>setTimeout(res,800));
     }catch(e){
       if(e.kind==='stop')throw e;
-      log.push(`${m}: ${e.kind==='timeout'?'nessuna risposta in 100 s':'connessione non riuscita'}`);last={status:e.kind==='timeout'?'timeout':'rete'};
+      log.push(`${m}: ${e.kind==='timeout'?`nessuna risposta in ${TIMEOUT/1000} s`:'connessione non riuscita'}`);last={status:e.kind==='timeout'?'timeout':'rete'};
     }
   }
   const e=new Error('gemini');e.status=last&&last.status;e.detail=(last&&last.detail)||'';e.log=log;throw e;
@@ -403,6 +415,7 @@ ${shown.length?`Non ripetere queste ricette già proposte e cambia tipo di piatt
 Se le regole insieme rendono impossibile una ricetta (per esempio un dolce vegano senza ingredienti adatti), proponi comunque la soluzione più vicina e spiega cosa non hai potuto rispettare nel campo "nota". Altrimenti lascia "nota" vuota.
 Procedimento in massimo 6 passaggi brevi e chiari per ogni portata. "tipo" deve essere esattamente una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
 Per ogni ingrediente indica quantità a crudo come numero "q" e unità "u" tra "g", "ml" o "pz", e le kcal di quella quantità con valori realistici. Per sale, pepe e spezie usa q 0 e u "q.b.". Usa per "nome" lo stesso nome del mio magazzino quando l'ingrediente viene da lì.
+VELOCITÀ: rispondi subito, senza cercare la soluzione perfetta. Se i vincoli sono stretti (poche calorie o pochi ingredienti) scegli piatti semplici e porzioni piccole: i grammi esatti per le calorie li ricalcola l'app.
 Rispondi SOLO con JSON valido, senza testo e senza blocchi di codice:
 {"ricette":[{"nome":"nome della proposta","descrizione":"una frase invitante","tempo":"20 min in tutto","difficolta":"facile","portate":[{"tipo":"secondo","nome":"","ingredienti":[{"nome":"","q":0,"u":"g","kcal":0,"da_comprare":false}],"passaggi":["passo 1"]}],"proteine_g":0,"carboidrati_g":0,"grassi_g":0,"consiglio":"un trucco utile","nota":""}]}
 Tutto in italiano.`;
@@ -649,6 +662,7 @@ REGOLE OBBLIGATORIE:
 Se le regole rendono impossibile un pasto, proponi la soluzione più vicina e spiegalo nel campo "nota", altrimenti lascia "nota" vuota.
 Procedimento in massimo 6 passaggi brevi per ogni portata. "tipo" deve essere una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
 Per ogni ingrediente indica quantità a crudo come numero "q" e unità "u" tra "g", "ml" o "pz", e le kcal di quella quantità. Per sale, pepe e spezie usa q 0 e u "q.b.". Usa per "nome" lo stesso nome del mio magazzino quando l'ingrediente viene da lì.
+VELOCITÀ: rispondi subito, senza cercare la soluzione perfetta. Se i vincoli sono stretti (poche calorie o pochi ingredienti) scegli piatti semplici e porzioni piccole: i grammi esatti per le calorie li ricalcola l'app.
 Rispondi SOLO con JSON valido, senza testo e senza blocchi di codice:
 {"ricette":[{"momento":"pranzo","nome":"","descrizione":"una frase invitante","tempo":"20 min in tutto","difficolta":"facile","portate":[{"tipo":"secondo","nome":"","ingredienti":[{"nome":"","q":0,"u":"g","kcal":0,"da_comprare":false}],"passaggi":["passo 1"]}],"proteine_g":0,"carboidrati_g":0,"grassi_g":0,"consiglio":"","nota":""},{"momento":"cena", "...":"stessi campi"}]}
 Tutto in italiano.`;
