@@ -49,13 +49,13 @@ public final class Daily {
     return day(Calendar.getInstance());
   }
 
-  /* Programma la prossima notifica e la preparazione del menu. */
+  /* Programma la prossima notifica e, 30 minuti prima, la preparazione del menu. */
   static void schedule(Context c) {
     SharedPreferences p = prefs(c);
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
     PendingIntent alarm = alarmIntent(c);
-    if (am != null) am.cancel(alarm);
+    if (am != null) { am.cancel(alarm); am.cancel(prepIntent(c, "")); }
     if (js != null) js.cancel(JOB_ID);
     if (!p.getBoolean("on", false)) return;
 
@@ -67,18 +67,15 @@ public final class Daily {
     long now = System.currentTimeMillis();
     if (next.getTimeInMillis() <= now + 30000L) next.add(Calendar.DAY_OF_MONTH, 1);
     long at = next.getTimeInMillis();
+    String target = day(next);
 
     if (am != null) {
-      try {
-        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm);
-        else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm);
-      } catch (SecurityException e) {
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm);
-      }
+      setAlarm(am, at, alarm);
+      long prepAt = at - PREP_BEFORE;
+      if (prepAt > now + 30000L && !target.equals(menuDate(c))) setAlarm(am, prepAt, prepIntent(c, target));
     }
 
-    /* il menu si prepara fino a 4 ore prima, appena c'è internet */
-    String target = day(next);
+    /* in più, se il sistema lo permette, prova a prepararlo prima quando c'è internet */
     if (!target.equals(menuDate(c)) && js != null) {
       long wait = Math.max(0L, at - 4L * 3600000L - now);
       PersistableBundle ex = new PersistableBundle();
@@ -92,6 +89,34 @@ public final class Daily {
           .build();
       try { js.schedule(job); } catch (Exception e) { }
     }
+  }
+
+  static final long PREP_BEFORE = 30L * 60000L;
+  static final String ACT_PREP = "it.cosacucino.app.PREP";
+  static final String ACT_TEST = "it.cosacucino.app.TEST";
+
+  /* Sveglia che arriva anche ad app chiusa e con il telefono in riposo. */
+  static void setAlarm(AlarmManager am, long at, PendingIntent pi) {
+    try {
+      if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+      else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    } catch (SecurityException e) {
+      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+  }
+
+  static PendingIntent prepIntent(Context c, String date) {
+    Intent i = new Intent(c, DailyReceiver.class).setAction(ACT_PREP).putExtra("date", date);
+    return PendingIntent.getBroadcast(c, 3, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+
+  /* Prova: una notifica tra un minuto, da ricevere ad app chiusa. */
+  static void scheduleTest(Context c, long delay) {
+    AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+    if (am == null) return;
+    Intent i = new Intent(c, DailyReceiver.class).setAction(ACT_TEST);
+    PendingIntent pi = PendingIntent.getBroadcast(c, 4, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    setAlarm(am, System.currentTimeMillis() + delay, pi);
   }
 
   /* All'orario: se il menu non è pronto lo prepara subito e poi avvisa. */
@@ -158,6 +183,11 @@ public final class Daily {
 
   /* Chiede il menu a Gemini. Restituisce true se è andato a buon fine. */
   static boolean generate(Context c, String date) {
+    return generate(c, date, Long.MAX_VALUE);
+  }
+
+  /* deadline: entro quando deve finire (millisecondi da epoch) */
+  static boolean generate(Context c, String date, long deadline) {
     SharedPreferences p = prefs(c);
     String key = p.getString("key", "");
     String base = p.getString("prompt", "");
@@ -187,8 +217,10 @@ public final class Daily {
 
     for (String m : models) {
       if (m == null || m.isEmpty()) continue;
+      long left = deadline - System.currentTimeMillis();
+      if (left < 8000L) return false;
       try {
-        String text = ask(key, m, prompt);
+        String text = ask(key, m, prompt, (int) Math.min(100000L, left - 2000L));
         if (text != null && text.contains("ricette")) {
           saveMenu(c, date, text);
           p.edit().putString("okmodel", m).apply();
@@ -200,13 +232,13 @@ public final class Daily {
     return false;
   }
 
-  static String ask(String key, String model, String prompt) throws Exception {
+  static String ask(String key, String model, String prompt, int timeout) throws Exception {
     URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");
     HttpURLConnection h = (HttpURLConnection) url.openConnection();
     try {
       h.setRequestMethod("POST");
-      h.setConnectTimeout(20000);
-      h.setReadTimeout(100000);
+      h.setConnectTimeout(Math.min(15000, timeout));
+      h.setReadTimeout(timeout);
       h.setDoOutput(true);
       h.setRequestProperty("Content-Type", "application/json");
       h.setRequestProperty("x-goog-api-key", key);

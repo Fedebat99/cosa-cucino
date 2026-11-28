@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -182,6 +183,28 @@ public class MainActivity extends Activity {
           startActivity(new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM", Uri.parse("package:" + getPackageName())));
         } catch (Exception e) { }
       });
+    }
+
+    @JavascriptInterface
+    public boolean batteryOk() {
+      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+      return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    @JavascriptInterface
+    public void openBattery() {
+      runOnUiThread(() -> {
+        try {
+          startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+          try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception e2) { }
+        }
+      });
+    }
+
+    @JavascriptInterface
+    public void testLater() {
+      Daily.scheduleTest(getApplicationContext(), 60000L);
     }
 
     @JavascriptInterface
