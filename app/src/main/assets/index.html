@@ -150,6 +150,9 @@
         <div class="st-row"><span class="st-ic" style="--c:var(--ora)" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path d="M12 3c.6 3.2 4.8 5.2 4.8 9.6A4.8 4.8 0 0 1 12 17.4a4.8 4.8 0 0 1-4.8-4.8c0-2 1-3.3 2-4.3.2 1.6 1 2.6 2 2.8C11 8.6 11.4 5.4 12 3Z"/><rect x="5" y="19" width="14" height="2" rx="1"/></g></svg></span><div class="st-txt"><b id="lbl-kcal">Calorie nelle ricette</b><span>Se le spegni, le ricette hanno porzioni normali per una persona e l'app non controlla le calorie.</span></div><label class="sw"><input type="checkbox" id="opt-kcal" aria-labelledby="lbl-kcal"><span></span></label></div>
       </div>
 
+      <h3 class="st-label" id="gusti">Gusti e allergie</h3>
+      <div class="st-group" id="pfgroup"></div>
+
       <h3 class="st-label">Menu del giorno</h3>
       <div class="st-group">
         <div class="st-hero"><span class="st-ic" style="--c:var(--red)" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.45) translate(-12 -12)"><path d="M4 12h16v1.5a8 8 0 0 1-16 0Z"/><circle cx="9" cy="9" r="2.6"/><circle cx="14.5" cy="7.6" r="3.1"/></g></svg></span><p>Ogni giorno un pranzo e una cena sani ma gustosi, sempre diversi, pensati con quello che hai nel magazzino.</p></div>
@@ -167,7 +170,10 @@
         <button type="button" class="st-row st-link" id="gokey"><span class="st-ic" style="--c:#3a8f6b" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.1) translate(-12 -12)"><path fill-rule="evenodd" d="M8.5 6a5 5 0 0 1 4.6 7h1.4l1.5-1.5 1.5 1.5 1.5-1.5L21 13.5 19 15.5H13.1A5 5 0 1 1 8.5 6Zm-1 3.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></g></svg></span><span class="st-txt"><b>Chiave Gemini</b><span id="kstate"></span></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
 
-      <p class="st-foot">Cosa cucino · versione 1.14<br>Lista della spesa, magazzino e ricette restano su questo dispositivo.</p>
+      <h3 class="st-label">Tutorial</h3>
+      <div class="st-group" id="tutlist"></div>
+
+      <p class="st-foot">Cosa cucino · versione 1.15<br>Lista della spesa, magazzino e ricette restano su questo dispositivo.</p>
     </div></div>
   </div>
 </div>
@@ -181,6 +187,15 @@
       <div class="rd-out" id="rdout"></div>
       <button type="button" class="btn-ghost rd-new" id="rdnew">Cambia il menu di oggi</button>
     </div></div>
+  </div>
+</div>
+<div class="tour" id="tour" hidden>
+  <div class="tour-hole" id="tourhole"></div>
+  <div class="tour-tip" id="tourtip" role="dialog" aria-modal="true" aria-labelledby="tour-t" aria-describedby="tour-p">
+    <div class="tour-top"><span class="tour-kick" id="tour-k"></span><button type="button" class="tour-x" data-tour="end" aria-label="Chiudi il tutorial">×</button></div>
+    <h3 id="tour-t"></h3>
+    <p id="tour-p"></p>
+    <div class="tour-foot"><div class="tour-dots" id="tour-dots" aria-hidden="true"></div><button type="button" class="btn-ghost sm" data-tour="prev">Indietro</button><button type="button" class="btn-tom sm" data-tour="next">Avanti</button></div>
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden><span id="toastmsg"></span><button type="button" id="undo">Annulla</button></div>
