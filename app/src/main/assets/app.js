@@ -36,9 +36,11 @@ function syncDaily(){
   if(!AND)return;clearTimeout(syncT);
   syncT=setTimeout(()=>{try{
     const ms=ordered(store.get('cc-models',null)||['gemini-2.5-flash-lite','gemini-2.5-flash']).slice(0,5);
-    AND.saveDaily(JSON.stringify({on:!!daily.on,h:daily.h,m:daily.m,key:getKey(),models:JSON.stringify(ms),prompt:dailyPrompt()}));
+    AND.saveDaily(JSON.stringify({on:!!daily.on&&aiOk,h:daily.h,m:daily.m,key:getKey(),models:JSON.stringify(ms),prompt:dailyPrompt()}));
   }catch(e){}},400);
 }
+/* consenso all'uso dell'intelligenza artificiale */
+let aiOk=store.get('cc-aiok',false)===true;
 /* gusti e allergie */
 let pf=store.get('cc-pref',null);if(!pf||typeof pf!=='object')pf={};['all','no','si'].forEach(k=>{if(!Array.isArray(pf[k]))pf[k]=[]});
 function prefsText(){
@@ -556,7 +558,7 @@ function card(r,mode){
   const sv=isSaved(r);
   return `<article class="rec" data-id="${esc(r.id)}">
     <div class="rtop"><div><h3>${esc(r.nome)}</h3>
-    <div class="meta">${r.momento?`<span class="mom">${esc(r.momento)}</span>`:''}${isMenu(r)&&r.portate.length>1?`<span>${esc(r.portate.length)} portate</span>`:''}<span>${esc(r.tempo)}</span><span>${esc(r.difficolta)}</span><span>1 persona</span></div></div>
+    <div class="meta"><span class="aitag">Creata con IA</span>${r.momento?`<span class="mom">${esc(r.momento)}</span>`:''}${isMenu(r)&&r.portate.length>1?`<span>${esc(r.portate.length)} portate</span>`:''}<span>${esc(r.tempo)}</span><span>${esc(r.difficolta)}</span><span>1 persona</span></div></div>
     <div class="kdisc" aria-label="${esc(sum)} chilocalorie"><div><b>${esc(sum)}</b><small>kcal</small></div></div></div>
     ${mode==='saved'&&r.data?`<div class="date">Salvata il ${esc(new Date(r.data).toLocaleDateString('it-IT',{day:'numeric',month:'long'}))}${r.cucinata?` · cucinata ${esc(r.cucinata)} ${r.cucinata===1?'volta':'volte'}`:''}</div>`:''}
     <p>${esc(r.descrizione)}</p>
@@ -657,6 +659,7 @@ async function crea(more){
   const st=$('#status'),out=$('#out'),eb=$('#err');eb.innerHTML='';
   if(!mag.some(x=>num(x.q)>0)){st.innerHTML='Il magazzino è vuoto: <a href="#magazzino" style="font-weight:600">aggiungi i tuoi ingredienti</a>.';return}
   if(!badge()){st.textContent='Prima collega l\'AI: bastano due minuti, segui i passaggi qui sopra.';$('#key').focus();return}
+  if(!aiOk){needAi(()=>crea(more));return}
   if(!more){shown=[];recs=[];out.innerHTML=''}
   busy=true;['#crea','#altre'].forEach(s=>$(s).disabled=true);$('#crea').textContent='Sto cucinando le idee…';
   out.insertAdjacentHTML('beforeend',`<div class="skel cook">${POT}<p>Sto mescolando gli ingredienti…</p></div>`);
@@ -750,6 +753,7 @@ async function makeDay(){
   if(busyDay||busy)return;
   if(!mag.some(x=>num(x.q)>0)){toast('Il magazzino è vuoto: aggiungi prima i tuoi ingredienti');return}
   if(!badge()){toast('Prima collega l\'AI in Crea ricette → Collegamento AI');if(location.hash!=='#crea')location.hash='#crea';setTimeout(()=>{$('#set').open=true;$('#set').scrollIntoView({behavior:'smooth',block:'center'})},800);return}
+  if(!aiOk){needAi(makeDay);return}
   busyDay=true;$('#mkday').disabled=true;$('#rdnew').disabled=true;setHead(curView);
   ctl=new AbortController();let ok=false;
   try{
@@ -793,6 +797,7 @@ function renderSettings(){
   if(!AND){ns.textContent='Le notifiche funzionano nell\'app Android. Qui puoi creare il menu di oggi con il pulsante qui sotto.';$('#exactnote').hidden=true;$('#batnote').hidden=true;return}
   const s=AND.notif();
   if(!daily.on)ns.textContent='Spenta';
+  else if(!aiOk)ns.innerHTML='In pausa: serve la tua conferma sull\'uso dell\'intelligenza artificiale. <button type="button" class="btn-ghost sm" id="askai">Conferma</button>';
   else if(s==='ok')ns.textContent=`Attiva: ogni giorno alle ${pad(daily.h)}:${pad(daily.m)}`+(getKey()?'':' · serve il collegamento AI');
   else if(s==='ask')ns.innerHTML='Serve il permesso per mostrare le notifiche. <button type="button" class="btn-ghost sm" id="asknot">Consenti</button>';
   else ns.innerHTML='Le notifiche dell\'app sono bloccate. <button type="button" class="btn-ghost sm" id="opennot">Attivale</button>';
@@ -801,6 +806,7 @@ function renderSettings(){
 }
 $('#opt-kcal').addEventListener('change',e=>{useKcal=e.target.checked;store.set('cc-usekcal',useKcal);applyKcal();syncDaily();toast(useKcal?'Calorie attive nelle ricette':'Calorie spente: porzioni normali per una persona')});
 $('#opt-daily').addEventListener('change',e=>{
+  if(e.target.checked&&!aiOk){e.target.checked=false;needAi(()=>{const c=$('#opt-daily');c.checked=true;c.dispatchEvent(new Event('change'))});return}
   daily.on=e.target.checked;store.set('cc-daily',daily);
   if(daily.on&&AND&&AND.notif()==='ask')AND.askNotif();
   renderSettings();syncDaily();setHead(curView);
@@ -808,6 +814,7 @@ $('#opt-daily').addEventListener('change',e=>{
 });
 $('#opt-time').addEventListener('change',e=>{const [h,m]=String(e.target.value||'12:00').split(':').map(Number);daily.h=isFinite(h)?h:12;daily.m=isFinite(m)?m:0;store.set('cc-daily',daily);renderSettings();syncDaily()});
 $('#settings').addEventListener('click',e=>{
+  if(e.target.closest('#askai')){needAi(()=>{syncDaily();renderSettings()});return}
   if(!AND)return;
   if(e.target.closest('#asknot'))AND.askNotif();
   if(e.target.closest('#opennot'))AND.openNotifSettings();
@@ -901,7 +908,7 @@ function maybeTour(v){
   maybeTour.tm=setTimeout(()=>{if(curView===v&&!seenT[v])startTour(v)},booted?1150:2500);
 }
 function startTour(v){
-  if(tour||panel||!TOURS[v]||curView!==v||!$('#sheet').hidden)return;
+  if(tour||panel||docK||!TOURS[v]||curView!==v||!$('#sheet').hidden||!$('#aiok').hidden)return;
   const steps=TOURS[v].filter(s=>!s.sel||visEl(s.sel));if(!steps.length)return;
   seenT[v]=true;store.set('cc-tut',seenT);
   tour={v,steps,i:0,opener:document.activeElement};
@@ -979,6 +986,81 @@ $('#tutlist').addEventListener('click',e=>{
   setTimeout(()=>{if(!same)location.hash='#'+v;setTimeout(()=>{if(curView===v)startTour(v)},same?150:1150)},380);
 });
 
+/* ---------- consenso IA ---------- */
+let aiCb=null;
+function needAi(yes,no){if(aiOk){yes();return}aiCb=[yes,no];$('#aiok').hidden=false;setTimeout(()=>$('#aiokyes').focus({preventScroll:true}),50)}
+function aiDone(ok){$('#aiok').hidden=true;const c=aiCb;aiCb=null;if(ok){aiOk=true;store.set('cc-aiok',true);syncDaily()}if(c&&c[ok?0:1])c[ok?0:1]()}
+$('#aiokyes').addEventListener('click',()=>aiDone(true));
+$('#aiokno').addEventListener('click',()=>aiDone(false));
+$('#aiok').addEventListener('click',e=>{if(e.target.id==='aiok')aiDone(false)});
+
+/* ---------- aiuto e note legali ---------- */
+const LEGAL_IC={
+  faq:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.6a9.4 9.4 0 1 1 0 18.8 9.4 9.4 0 0 1 0-18.8Zm-.1 4.2c-1.9 0-3.3 1.1-3.5 2.9h2.2c.1-.7.6-1.1 1.3-1.1.8 0 1.3.5 1.3 1.1 0 .6-.3.9-1.1 1.4-.9.6-1.3 1.2-1.3 2.4v.5h2.1v-.4c0-.6.2-.9 1-1.4.9-.6 1.6-1.3 1.6-2.6 0-1.7-1.4-2.8-3.6-2.8Zm-.2 8.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"/></svg>',
+  contatti:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5.5h18v13H3Zm2.3 2.2V16h13.4V7.7L12 12.4Zm1.6-.1L12 11.1l5.1-3.5Z"/></svg>',
+  terms:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 2.5h8.5L19 7v14.5H6Zm2.5 7v1.8h8V9.5Zm0 3.6v1.8h8v-1.8Zm0 3.6v1.8h5.5v-1.8Z"/></svg>',
+  privacy:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7.6 10V7.6a4.4 4.4 0 0 1 8.8 0V10H18v11H6V10Zm2.3 0h4.2V7.6a2.1 2.1 0 0 0-4.2 0Zm2.1 3.4a1.5 1.5 0 0 0-.9 2.7v1.7h1.8v-1.7a1.5 1.5 0 0 0-.9-2.7Z"/></svg>',
+  ai:'<svg viewBox="0 0 24 24"><path d="M11 2.5 13.2 9l6.3 2.2-6.3 2.2L11 20l-2.2-6.6L2.5 11.2 8.8 9Z"/><path d="M18.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg>',
+  salute:'<svg viewBox="0 0 24 24"><path d="M9.4 3h5.2v6.4H21v5.2h-6.4V21H9.4v-6.4H3V9.4h6.4Z"/></svg>',
+  perms:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.4 20 5.5v6c0 5-3.4 8.7-8 10.1-4.6-1.4-8-5.1-8-10.1v-6Zm3.6 6.4-4.5 4.6-2.3-2.3-1.4 1.4 3.7 3.7 5.9-6Z"/></svg>',
+  lic:'<svg viewBox="0 0 24 24"><path d="M4 4.5h6a2.6 2.6 0 0 1 2 1 2.6 2.6 0 0 1 2-1h6v14h-6a2.4 2.4 0 0 0-2 1 2.4 2.4 0 0 0-2-1H4Z"/></svg>',
+  wipe:'<svg viewBox="0 0 24 24"><path d="M9 2.8h6l1 1.7h4.2v2.6H3.8V4.5H8Zm-3.6 5.7h13.2l-1 13H6.4Z"/></svg>'
+};
+const LEGAL=[
+  ['helpgroup',[['faq','var(--ora)','#1a1000','Domande frequenti','Le risposte ai dubbi più comuni'],['contatti','#3a8f6b','#fff','Contatti','Domande, segnalazioni, richieste sui dati']]],
+  ['legalgroup',[['terms','#5b6b8a','#fff','Termini e condizioni','Le regole d\'uso dell\'app'],['privacy','#2f6fd6','#fff','Informativa sulla privacy','Quali dati usiamo e perché (GDPR)'],['ai','var(--pink)','#4a1424','Intelligenza artificiale','Come e dove usiamo l\'IA'],['salute','var(--red)','#fff','Salute e allergie','Avvertenze importanti'],['perms','#8a8580','#fff','Permessi dell\'app','A cosa servono'],['lic','#8a8580','#fff','Licenze e crediti','Caratteri, librerie e marchi'],['wipe','var(--red)','#fff','Elimina tutti i miei dati','Cancella tutto da questo telefono']]]
+];
+function renderLegal(){
+  LEGAL.forEach(([id,rows])=>{$('#'+id).innerHTML=rows.map(([k,c,g,t,s])=>`<button type="button" class="st-row st-link${k==='wipe'?' danger':''}" data-doc="${k}"><span class="st-ic" style="--c:${c};--g:${g}" aria-hidden="true">${LEGAL_IC[k]}</span><span class="st-txt"><b>${t}</b><span>${s}</span></span>${CHEV}</button>`).join('')});
+}
+let docK=null,docOpener=null,skipPop=0;
+function docHTML(s){
+  const d=window.CCDEV||{};
+  return String(s).split('{{NOME}}').join(d.nome?esc(d.nome):'<span class="phd">[nome dello sviluppatore]</span>')
+    .split('{{EMAIL}}').join(d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:'<span class="phd">[email di contatto]</span>')
+    .split('{{CITTA}}').join(d.citta?', '+esc(d.citta):'').split('{{DATA}}').join(esc(window.CCDOCS_DATE||''));
+}
+function openDoc(k){
+  const D=(window.CCDOCS||{})[k];if(!D)return;
+  $('#doc-t').textContent=D.t;
+  $('#docin').innerHTML=D.items?(D.search?'<input type="search" class="faq-q" id="faqq" placeholder="Cerca una domanda" aria-label="Cerca tra le domande">':'')
+    +`<div class="faqs">${D.items.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><div>${docHTML(a)}</div></details>`).join('')}</div><p class="faq-none" id="faqnone" hidden>Nessuna domanda trovata. Scrivici dai Contatti.</p>`
+    :docHTML(D.html);
+  $('#docbody').scrollTop=0;$('#doc .st-head').classList.remove('shadow');
+  if(!docK){
+    docOpener=document.activeElement;const el=$('#doc');el.hidden=false;document.body.classList.add('noscroll');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('open')));
+    try{history.pushState({cc:'doc'},'')}catch(e){}
+  }
+  docK=k;setTimeout(()=>$('#docback').focus({preventScroll:true}),60);
+}
+function closeDoc(fromPop){
+  if(!docK)return;docK=null;const el=$('#doc');el.classList.remove('open');
+  setTimeout(()=>{if(!docK)el.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:380);
+  if(!panel&&!tour)document.body.classList.remove('noscroll');
+  if(!fromPop&&history.state&&history.state.cc==='doc'){skipPop++;try{history.back()}catch(e){skipPop--}}
+  if(docOpener&&docOpener.focus)try{docOpener.focus({preventScroll:true})}catch(e){}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-doc]');if(b){e.preventDefault();openDoc(b.dataset.doc)}});
+$('#docback').addEventListener('click',()=>closeDoc());
+$('#docbody').addEventListener('scroll',e=>$('#doc .st-head').classList.toggle('shadow',e.target.scrollTop>4),{passive:true});
+$('#docin').addEventListener('input',e=>{
+  if(e.target.id!=='faqq')return;const q=norm(e.target.value);let n=0;
+  document.querySelectorAll('#docin .faq').forEach(d=>{const ok=!q||norm(d.textContent).includes(q);d.hidden=!ok;if(ok)n++;if(q&&ok&&norm(d.querySelector('summary').textContent).includes(q))d.open=true});
+  $('#faqnone').hidden=n>0;
+});
+let wipeTm=null;
+$('#docin').addEventListener('click',e=>{
+  const b=e.target.closest('#wipebtn');if(!b)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tocca di nuovo per confermare';$('#wipehint').textContent='Attenzione: non si può annullare.';
+    clearTimeout(wipeTm);wipeTm=setTimeout(()=>{b.classList.remove('arm');b.textContent='Elimina tutti i miei dati';$('#wipehint').textContent=''},5000);return}
+  clearTimeout(wipeTm);b.disabled=true;
+  try{localStorage.clear()}catch(err){}
+  try{if(AND&&AND.wipe)AND.wipe()}catch(err){}
+  $('#wipehint').textContent='Dati eliminati. Riavvio l\'app…';
+  setTimeout(()=>{location.replace(location.href.split('#')[0])},900);
+});
+
 /* pannelli a tutto schermo (impostazioni e ricetta del menu di oggi) */
 let panel=null,panelTm=null,opener=null;
 function openPanel(id){
@@ -996,13 +1078,15 @@ function closePanel(fromPop){
   if(!fromPop&&history.state&&history.state.cc){try{history.back()}catch(e){}}
   if(opener&&opener.focus)opener.focus({preventScroll:true});
 }
-function openSettings(){renderSettings();renderPf();renderTut();openPanel('settings')}
+function openSettings(){renderSettings();renderPf();renderTut();renderLegal();openPanel('settings')}
 const closeSettings=closePanel;
 $('#opengear').addEventListener('click',openSettings);
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closePanel()));
-addEventListener('popstate',()=>{if(panel)closePanel(true);if(tour)endTour(true)});
+addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if(docK){closeDoc(true);return}if(panel)closePanel(true);if(tour)endTour(true)});
 document.querySelectorAll('.settings .st-body').forEach(b=>b.addEventListener('scroll',e=>e.target.closest('.st-panel').querySelector('.st-head').classList.toggle('shadow',e.target.scrollTop>4),{passive:true}));
 document.addEventListener('keydown',e=>{
+  if(docK){if(e.key==='Escape'){e.preventDefault();closeDoc()}return}
+  if(!$('#aiok').hidden){if(e.key==='Escape'){e.preventDefault();$('#aiokno').click()}return}
   if(!panel)return;
   if(e.key==='Escape'){e.preventDefault();closePanel();return}
   if(e.key!=='Tab')return;
@@ -1016,6 +1100,7 @@ window.ccResume=()=>{if(panel&&panel.id==='settings')renderSettings();syncDaily(
 window.ccOpen=()=>{const o=AND?AND.takeOpen():'';if(o==='oggi')openOggi()};
 
 applyKcal();renderMag();saveSaved();saveSpesa();route();syncDaily();
+if(daily.on&&!aiOk&&AND)setTimeout(()=>needAi(()=>{syncDaily()}),2300);
 if(AND){try{if(AND.takeOpen()==='oggi')setTimeout(openOggi,300)}catch(e){}}
 setTimeout(()=>{const s=$('#splash');if(s)s.remove()},2000);
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){const s=$('#splash');if(s)s.remove()}
