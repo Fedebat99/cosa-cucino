@@ -232,7 +232,26 @@ public final class Daily {
     return false;
   }
 
+  /* Velocità: 2.5 senza ragionamento, dalla serie 3 ragionamento basso. */
+  static JSONObject thinkCfg(String model) throws Exception {
+    double v = 0;
+    java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^gemini-(\\d+(?:\\.\\d+)?)").matcher(model);
+    if (mt.find()) { try { v = Double.parseDouble(mt.group(1)); } catch (Exception e) { } }
+    if (v >= 2.5 && v < 3) return new JSONObject().put("thinkingBudget", 0);
+    if (v >= 3) return new JSONObject().put("thinkingLevel", "low");
+    return null;
+  }
+
   static String ask(String key, String model, String prompt, int timeout) throws Exception {
+    JSONObject think = thinkCfg(model);
+    String[] err = new String[1];
+    String r = askOnce(key, model, prompt, timeout, think, err);
+    if (r == null && think != null && err[0] != null && err[0].toLowerCase(Locale.US).contains("think")) r = askOnce(key, model, prompt, timeout, null, err);
+    return r;
+  }
+
+  static String askOnce(String key, String model, String prompt, int timeout, JSONObject think, String[] err) throws Exception {
+    err[0] = null;
     URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");
     HttpURLConnection h = (HttpURLConnection) url.openConnection();
     try {
@@ -245,11 +264,16 @@ public final class Daily {
       JSONObject part = new JSONObject().put("text", prompt);
       JSONObject content = new JSONObject().put("parts", new JSONArray().put(part));
       JSONObject cfg = new JSONObject().put("responseMimeType", "application/json").put("temperature", 1);
+      if (think != null) cfg.put("thinkingConfig", think);
       JSONObject body = new JSONObject().put("contents", new JSONArray().put(content)).put("generationConfig", cfg);
       OutputStream os = h.getOutputStream();
       os.write(body.toString().getBytes(StandardCharsets.UTF_8));
       os.close();
-      if (h.getResponseCode() != 200) return null;
+      int code = h.getResponseCode();
+      if (code != 200) {
+        if (code == 400) { try { err[0] = read(h.getErrorStream()); } catch (Exception e) { } }
+        return null;
+      }
       String res = read(h.getInputStream());
       JSONArray cands = new JSONObject(res).optJSONArray("candidates");
       if (cands == null || cands.length() == 0) return null;
