@@ -222,7 +222,7 @@ section:not([hidden]) .art-dispensa g{animation:drop .55s cubic-bezier(.2,1.5,.4
 footer{color:var(--mute);font-size:13px;padding:24px max(5vw,16px) 40px;border-top:1px solid var(--line)}
 @media(max-width:600px){
   .hero{grid-template-columns:minmax(0,1fr) 92px}
-  .dots{width:112px}
+  .dots{width:100px}
   .addrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .addrow #nome,.addrow #snome{grid-column:1/-1}.addrow button{grid-column:1/-1}
   .item{grid-template-columns:10px minmax(0,1fr) 72px 66px 38px;gap:6px;padding:8px 10px}
@@ -298,11 +298,25 @@ section:not([hidden]) .art-borsa g,.trans.on .art-borsa g{animation:drop .6s cub
 }
 
 /* impostazioni */
-.top .gear{position:absolute;top:14px;right:14px;width:46px;height:46px;border-radius:50%;background:rgba(10,10,10,.72);border:1px solid #333;display:grid;place-items:center;z-index:3;transition:transform .3s}
-.top .gear svg{width:26px;height:26px}
-.top .gear:active{transform:rotate(60deg)}
-.top .gear[aria-current=page]{background:#fff;border-color:#fff}
-.top .gear[aria-current=page] svg g{fill:#0A0A0A}
+.top .gear{position:absolute;top:14px;right:14px;z-index:3;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px 8px 11px;border-radius:999px;background:#1c1c1e;border:1.5px solid #3a3a3c;color:#fff;text-decoration:none;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4);transition:background .2s,border-color .2s}
+.top .gear svg{width:24px;height:24px;flex:none;transition:transform .5s cubic-bezier(.2,1.2,.4,1)}
+.top .gear .gt{fill:#fff}.top .gear .gh{fill:#1c1c1e}
+.top .gear:hover{border-color:#777}
+.top .gear:active svg{transform:rotate(90deg)}
+.top .gear[aria-current=page]{background:#fff;border-color:#fff;color:#0A0A0A}
+.top .gear[aria-current=page] .gt{fill:#0A0A0A}.top .gear[aria-current=page] .gh{fill:#fff}
+.top .gear[aria-current=page] svg{transform:rotate(45deg)}
+@media(max-width:340px){.top .gear span{display:none}.top .gear{padding:10px}}
+/* disegno della testata: lontano dalle impostazioni e animato */
+.hero{padding-top:16px}
+.dots{align-self:end;margin-top:56px;overflow:visible}
+.dots circle{transform-box:fill-box;transform-origin:center}
+.dots .fl:not([fill="#FFFFFF"]){animation:drift 7s ease-in-out infinite}
+.dots .f1:not([fill="#FFFFFF"]){animation-duration:8.5s}.dots .f2:not([fill="#FFFFFF"]){animation-duration:6.2s}.dots .f3:not([fill="#FFFFFF"]){animation-duration:9.4s}
+.dots .fl[fill="#FFFFFF"]{animation:twinkle 2.8s ease-in-out infinite}
+.dots .f1[fill="#FFFFFF"]{animation-duration:3.4s}.dots .f2[fill="#FFFFFF"]{animation-duration:2.3s}.dots .f3[fill="#FFFFFF"]{animation-duration:4.1s}
+@keyframes drift{0%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(6%,-7%) scale(1.05)}50%{transform:translate(-3%,-10%) scale(.97)}75%{transform:translate(-7%,4%) scale(1.04)}}
+@keyframes twinkle{0%,100%{transform:scale(1);opacity:1}40%{transform:scale(.45) translateY(-30%);opacity:.55}70%{transform:scale(1.25);opacity:1}}
 .kcal[hidden]{display:none}
 .setcard{margin-bottom:14px}
 .setcard h3{font-size:26px;letter-spacing:.06em;text-transform:uppercase}
