@@ -11,9 +11,9 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 const fmt=n=>{const r=Math.round(n*10)/10;return String(r).replace('.',',')};
 const PLATE='<svg aria-hidden="true" viewBox="540 200 1500 1040"><g class="fork" fill="#FFFFFF"><rect x="597" y="334" width="124" height="256" rx="24"/><rect x="635" y="560" width="48" height="545" rx="24"/></g><g fill="#0A0A0A"><rect x="621" y="300" width="14" height="190" rx="7"/><rect x="683" y="300" width="14" height="190" rx="7"/></g><path class="knife" d="M1980 360 V1081 a24 24 0 0 1 -48 0 V765 h-19 a24 24 0 0 1 -24 -24 V405 a71 71 0 0 1 67 -71 a24 24 0 0 1 24 26 Z" fill="#FFFFFF"/><circle cx="1288" cy="719" r="477" fill="#FFFFFF"/><circle cx="1288" cy="719" r="279" fill="#E3E3E3"/><g class="orbit"><circle cx="1608" cy="356" r="119" fill="#0A0A0A"/><circle cx="1608" cy="356" r="99" fill="#F4B6C6"/></g></svg>';
 const POT='<svg aria-hidden="true" class="potsvg" viewBox="780 160 1016 1110"><path d="M966 896 H1610 A322 322 0 0 1 966 896 Z" fill="#E3170A"/><rect x="836" y="896" width="110" height="67" rx="14" fill="#E3170A"/><rect x="1630" y="896" width="110" height="67" rx="14" fill="#E3170A"/><circle class="b b1" cx="1288" cy="724" r="129" fill="#FFD900"/><circle class="b b2" cx="1288" cy="455" r="86" fill="#F0A21A"/><circle class="b b3" cx="1288" cy="263" r="54" fill="#F4B6C6"/></svg>';
-const ARTS={impostazioni:'<svg viewBox="0 0 200 200" aria-hidden="true"><g class="cog" fill="#FFFFFF"><circle cx="100" cy="38" r="17"/><circle cx="144" cy="56" r="17"/><circle cx="162" cy="100" r="17"/><circle cx="144" cy="144" r="17"/><circle cx="100" cy="162" r="17"/><circle cx="56" cy="144" r="17"/><circle cx="38" cy="100" r="17"/><circle cx="56" cy="56" r="17"/><circle cx="100" cy="100" r="56"/></g><circle cx="100" cy="100" r="24" fill="#F0A21A"/><circle class="s1" cx="170" cy="30" r="11" fill="#FFD900"/><circle class="s2" cx="30" cy="172" r="9" fill="#F4B6C6"/><circle class="s3" cx="176" cy="168" r="7" fill="#E3170A"/></svg>',spesa:'<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M66 100 V62 Q66 30 100 30 Q134 30 134 62 V100" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><g class="k1"><circle cx="70" cy="78" r="26" fill="#FFD900"/></g><g class="k2"><circle cx="118" cy="62" r="32" fill="#E3170A"/></g><g class="k3"><circle cx="156" cy="82" r="18" fill="#F4B6C6"/></g><path d="M30 96 H170 L156 176 Q154 186 144 186 H56 Q46 186 44 176 Z" fill="#FFFFFF"/><path d="M36 120 H164 L161.6 134 H38.4 Z" fill="#F0A21A"/></svg>',magazzino:'<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="22" y="96" width="156" height="9" rx="4.5" fill="#FFFFFF"/><rect x="22" y="166" width="156" height="9" rx="4.5" fill="#FFFFFF"/><g class="j1"><rect x="34" y="46" width="34" height="50" rx="9" fill="#FFD900"/><rect x="38" y="38" width="26" height="10" rx="5" fill="#FFFFFF"/></g><g class="j2"><circle cx="96" cy="78" r="18" fill="#F0A21A"/></g><g class="j3"><rect x="126" y="56" width="40" height="40" rx="10" fill="#F4B6C6"/><rect x="132" y="48" width="28" height="10" rx="5" fill="#FFFFFF"/></g><g class="j4"><rect x="36" y="124" width="46" height="42" rx="10" fill="#E3170A"/><rect x="44" y="116" width="30" height="10" rx="5" fill="#FFFFFF"/></g><g class="j5"><circle cx="108" cy="151" r="15" fill="#FFD900"/><circle cx="138" cy="151" r="15" fill="#F0A21A"/></g><g class="j6"><circle cx="165" cy="155" r="10" fill="#F4B6C6"/></g></svg>',crea:'<svg aria-hidden="true" viewBox="780 160 1016 1110"><path d="M966 896 H1610 A322 322 0 0 1 966 896 Z" fill="#E3170A"/><rect x="836" y="896" width="110" height="67" rx="14" fill="#E3170A"/><rect x="1630" y="896" width="110" height="67" rx="14" fill="#E3170A"/><circle class="b b1" cx="1288" cy="724" r="129" fill="#FFD900"/><circle class="b b2" cx="1288" cy="455" r="86" fill="#F0A21A"/><circle class="b b3" cx="1288" cy="263" r="54" fill="#F4B6C6"/></svg>',salvate:'<svg aria-hidden="true" viewBox="900 340 780 760"><rect class="pg1" x="946" y="596" width="320" height="462" rx="40" fill="#FFFFFF"/><rect class="pg2" x="1310" y="596" width="321" height="462" rx="40" fill="#FFFFFF"/><path class="heart" d="M1157 704 L1010 505 A88 88 0 0 1 1157 420 A88 88 0 0 1 1304 505 Z" fill="#F4B6C6"/><circle class="d1" cx="1417" cy="520" r="44" fill="#E3170A"/><circle class="d2" cx="1524" cy="467" r="42" fill="#FFD900"/></svg>'};
+const ARTS={spesa:'<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M66 100 V62 Q66 30 100 30 Q134 30 134 62 V100" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><g class="k1"><circle cx="70" cy="78" r="26" fill="#FFD900"/></g><g class="k2"><circle cx="118" cy="62" r="32" fill="#E3170A"/></g><g class="k3"><circle cx="156" cy="82" r="18" fill="#F4B6C6"/></g><path d="M30 96 H170 L156 176 Q154 186 144 186 H56 Q46 186 44 176 Z" fill="#FFFFFF"/><path d="M36 120 H164 L161.6 134 H38.4 Z" fill="#F0A21A"/></svg>',magazzino:'<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="22" y="96" width="156" height="9" rx="4.5" fill="#FFFFFF"/><rect x="22" y="166" width="156" height="9" rx="4.5" fill="#FFFFFF"/><g class="j1"><rect x="34" y="46" width="34" height="50" rx="9" fill="#FFD900"/><rect x="38" y="38" width="26" height="10" rx="5" fill="#FFFFFF"/></g><g class="j2"><circle cx="96" cy="78" r="18" fill="#F0A21A"/></g><g class="j3"><rect x="126" y="56" width="40" height="40" rx="10" fill="#F4B6C6"/><rect x="132" y="48" width="28" height="10" rx="5" fill="#FFFFFF"/></g><g class="j4"><rect x="36" y="124" width="46" height="42" rx="10" fill="#E3170A"/><rect x="44" y="116" width="30" height="10" rx="5" fill="#FFFFFF"/></g><g class="j5"><circle cx="108" cy="151" r="15" fill="#FFD900"/><circle cx="138" cy="151" r="15" fill="#F0A21A"/></g><g class="j6"><circle cx="165" cy="155" r="10" fill="#F4B6C6"/></g></svg>',crea:'<svg aria-hidden="true" viewBox="780 160 1016 1110"><path d="M966 896 H1610 A322 322 0 0 1 966 896 Z" fill="#E3170A"/><rect x="836" y="896" width="110" height="67" rx="14" fill="#E3170A"/><rect x="1630" y="896" width="110" height="67" rx="14" fill="#E3170A"/><circle class="b b1" cx="1288" cy="724" r="129" fill="#FFD900"/><circle class="b b2" cx="1288" cy="455" r="86" fill="#F0A21A"/><circle class="b b3" cx="1288" cy="263" r="54" fill="#F4B6C6"/></svg>',salvate:'<svg aria-hidden="true" viewBox="900 340 780 760"><rect class="pg1" x="946" y="596" width="320" height="462" rx="40" fill="#FFFFFF"/><rect class="pg2" x="1310" y="596" width="321" height="462" rx="40" fill="#FFFFFF"/><path class="heart" d="M1157 704 L1010 505 A88 88 0 0 1 1157 420 A88 88 0 0 1 1304 505 Z" fill="#F4B6C6"/><circle class="d1" cx="1417" cy="520" r="44" fill="#E3170A"/><circle class="d2" cx="1524" cy="467" r="42" fill="#FFD900"/></svg>'};
 const MEAL_ICONS={colazione:'<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="70" cy="30" r="18" fill="#FFD900"/><rect x="18" y="44" width="46" height="40" rx="12" fill="#FFFFFF"/><rect x="58" y="52" width="16" height="22" rx="8" fill="none" stroke="#FFFFFF" stroke-width="7"/><circle cx="41" cy="46" r="17" fill="#F0A21A"/></svg>',spuntino:'<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="58" r="30" fill="#E3170A"/><path d="M52 30 C54 14 68 10 76 12 C74 24 64 30 52 30 Z" fill="#FFD900"/><rect x="47" y="20" width="6" height="16" rx="3" fill="#FFFFFF"/></svg>',antipasto:'<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="58" width="80" height="16" rx="8" fill="#FFFFFF"/><circle cx="28" cy="46" r="12" fill="#E3170A"/><circle cx="50" cy="44" r="14" fill="#FFD900"/><circle cx="72" cy="46" r="12" fill="#F4B6C6"/><rect x="48" y="16" width="4" height="20" rx="2" fill="#FFFFFF"/></svg>',primo:'<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 50 H88 A38 38 0 0 1 12 50 Z" fill="#F0A21A"/><circle cx="38" cy="42" r="11" fill="#FFD900"/><circle cx="56" cy="38" r="13" fill="#FFD900"/><circle cx="70" cy="45" r="8" fill="#FFD900"/><circle cx="48" cy="26" r="7" fill="#E3170A"/></svg>',secondo:'<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="52" r="38" fill="#FFFFFF"/><circle cx="44" cy="54" r="20" fill="#E3170A"/><circle cx="68" cy="40" r="8" fill="#FFD900"/><circle cx="66" cy="66" r="6" fill="#F4B6C6"/></svg>',contorno:'<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 54 H86 A36 36 0 0 1 14 54 Z" fill="#FFFFFF"/><ellipse cx="36" cy="40" rx="16" ry="9" transform="rotate(-25 36 40)" fill="#FFD900"/><ellipse cx="62" cy="38" rx="16" ry="9" transform="rotate(25 62 38)" fill="#F4B6C6"/><circle cx="50" cy="46" r="8" fill="#E3170A"/></svg>',dolce:'<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 78 L82 78 Q86 78 84 74 L56 30 Q50 22 44 30 L16 74 Q14 78 18 78 Z" fill="#F4B6C6"/><rect x="16" y="78" width="68" height="8" rx="4" fill="#FFFFFF"/><circle cx="50" cy="22" r="9" fill="#E3170A"/></svg>'};
-const TITLES={impostazioni:'Impostazioni',spesa:'Lista della spesa',magazzino:'Il mio magazzino',crea:'Crea ricette',salvate:'Ricette salvate'};
+const TITLES={spesa:'Lista della spesa',magazzino:'Il mio magazzino',crea:'Crea ricette',salvate:'Ricette salvate'};
 const emptyArt=t=>`<div class="emptyart"><div class="pl">${PLATE}</div><p>${t}</p></div>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
@@ -41,7 +41,7 @@ function syncDaily(){
 const saveSaved=()=>{store.set('cc-saved',saved);$('#c-sav').textContent=saved.length};
 
 /* ---------- schede ---------- */
-const VIEWS=['spesa','magazzino','crea','salvate','impostazioni'];
+const VIEWS=['spesa','magazzino','crea','salvate'];
 let firstRoute=true,tx='50%',ty='10%';
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){const r=a.getBoundingClientRect();tx=Math.round(r.left+r.width/2)+'px';ty=Math.round(r.top+r.height/2)+'px'}},true);
 function showTrans(v){
@@ -54,14 +54,15 @@ function showTrans(v){
   tx='50%';ty='10%';
 }
 function route(){
-  const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'magazzino';
+  let h=location.hash.slice(1);
+  if(h==='impostazioni'){history.replaceState(null,'','#magazzino');h='magazzino';setTimeout(openSettings,50)}
+  const v=VIEWS.includes(h)?h:'magazzino';
   if(!firstRoute)showTrans(v);firstRoute=false;
   scrollTo(0,0);
-  VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v;const a=x==='impostazioni'?$('.gear'):document.querySelector(`.tabs a[data-t="${x}"]`);if(!a)return;if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v;const a=document.querySelector(`.tabs a[data-t="${x}"]`);if(!a)return;if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(v==='salvate')renderSaved();
   if(v==='crea')usesLine();
   if(v==='spesa')renderSpesa();
-  if(v==='impostazioni')renderSettings();
   if(v==='crea')renderOggi();
   cartBar();
 }
@@ -714,9 +715,9 @@ function renderSettings(){
   $('#opt-kcal').checked=useKcal;$('#opt-daily').checked=!!daily.on;
   $('#opt-time').value=`${pad(daily.h)}:${pad(daily.m)}`;
   $('#timerow').classList.toggle('off',!daily.on);
-  $('#kstate').textContent=getKey()?'collegata':(claudeSample?'attiva in Claude':'da impostare');
+  $('#kstate').textContent=getKey()?'Collegata e pronta':(claudeSample?'Attiva in Claude':'Da impostare: tocca per collegarla');
   const ns=$('#nstate');
-  if(!AND){ns.textContent='Le notifiche funzionano nell\'app Android. Qui puoi creare il menu di oggi con il pulsante qui sotto.';$('#testnot').hidden=true;$('#exactnote').hidden=true;return}
+  if(!AND){ns.textContent='Le notifiche funzionano nell\'app Android. Qui puoi creare il menu di oggi con il pulsante qui sotto.';$('#exactnote').hidden=true;return}
   const s=AND.notif();
   if(!daily.on)ns.textContent='Spenta';
   else if(s==='ok')ns.textContent=`Attiva: ogni giorno alle ${pad(daily.h)}:${pad(daily.m)}`+(getKey()?'':' · serve il collegamento AI');
@@ -732,17 +733,47 @@ $('#opt-daily').addEventListener('change',e=>{
   if(daily.on)toast(`Ogni giorno alle ${pad(daily.h)}:${pad(daily.m)} riceverai pranzo e cena`);
 });
 $('#opt-time').addEventListener('change',e=>{const [h,m]=String(e.target.value||'12:00').split(':').map(Number);daily.h=isFinite(h)?h:12;daily.m=isFinite(m)?m:0;store.set('cc-daily',daily);renderSettings();syncDaily()});
-$('#v-impostazioni').addEventListener('click',e=>{
+$('#settings').addEventListener('click',e=>{
   if(!AND)return;
   if(e.target.closest('#asknot'))AND.askNotif();
   if(e.target.closest('#opennot'))AND.openNotifSettings();
   if(e.target.closest('#openexact'))AND.openExact();
 });
-$('#testnot').addEventListener('click',()=>{if(!AND)return;if(AND.notif()!=='ok'){AND.askNotif();return}AND.testNotify();toast('Notifica inviata: guarda in alto sul telefono')});
-$('#mkday').addEventListener('click',openOggi);
-$('#gokey').addEventListener('click',()=>setTimeout(()=>{$('#set').open=true;$('#set').scrollIntoView({behavior:'smooth',block:'center'})},800));
+$('#testnot').addEventListener('click',()=>{if(!AND){toast('Le notifiche funzionano nell\'app Android');return}if(AND.notif()!=='ok'){AND.askNotif();return}AND.testNotify();toast('Notifica inviata: guarda in alto sul telefono')});
+$('#mkday').addEventListener('click',()=>{closeSettings();setTimeout(openOggi,350)});
+$('#gokey').addEventListener('click',()=>{closeSettings();setTimeout(()=>{if(location.hash!=='#crea')location.hash='#crea';setTimeout(()=>{$('#set').open=true;$('#set').scrollIntoView({behavior:'smooth',block:'center'})},800)},350)});
+
+/* pannello impostazioni a tutto schermo */
+let setOpen=false,setTm=null;
+function openSettings(){
+  if(setOpen)return;setOpen=true;clearTimeout(setTm);
+  renderSettings();const s=$('#settings');s.hidden=false;$('#stbody').scrollTop=0;
+  document.body.classList.add('noscroll');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('open')));
+  try{history.pushState({cc:'set'},'')}catch(e){}
+  setTimeout(()=>$('#closeset').focus({preventScroll:true}),60);
+}
+function closeSettings(fromPop){
+  if(!setOpen)return;setOpen=false;
+  const s=$('#settings');s.classList.remove('open');document.body.classList.remove('noscroll');
+  clearTimeout(setTm);setTm=setTimeout(()=>{s.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:440);
+  if(!fromPop&&history.state&&history.state.cc==='set'){try{history.back()}catch(e){}}
+  $('#opengear').focus({preventScroll:true});
+}
+$('#opengear').addEventListener('click',openSettings);
+$('#closeset').addEventListener('click',()=>closeSettings());
+addEventListener('popstate',()=>{if(setOpen)closeSettings(true)});
+$('#stbody').addEventListener('scroll',e=>$('.st-head').classList.toggle('shadow',e.target.scrollTop>4),{passive:true});
+$('#settings').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();closeSettings();return}
+  if(e.key!=='Tab')return;
+  const f=[...$('#settings').querySelectorAll('button:not([disabled]),input,a[href]')].filter(x=>x.offsetParent!==null);
+  if(!f.length)return;const first=f[0],last=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+});
 window.ccNotif=()=>renderSettings();
-window.ccResume=()=>{if(!$('#v-impostazioni').hidden)renderSettings();syncDaily();if(!$('#v-crea').hidden)renderOggi()};
+window.ccResume=()=>{if(setOpen)renderSettings();syncDaily();if(!$('#v-crea').hidden)renderOggi()};
 window.ccOpen=()=>{const o=AND?AND.takeOpen():'';if(o==='oggi')openOggi()};
 
 applyKcal();renderMag();saveSaved();saveSpesa();route();renderOggi();syncDaily();
