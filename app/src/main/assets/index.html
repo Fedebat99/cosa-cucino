@@ -173,7 +173,13 @@
       <h3 class="st-label">Tutorial</h3>
       <div class="st-group" id="tutlist"></div>
 
-      <p class="st-foot">Cosa cucino · versione 1.15<br>Lista della spesa, magazzino e ricette restano su questo dispositivo.</p>
+      <h3 class="st-label">Aiuto</h3>
+      <div class="st-group" id="helpgroup"></div>
+
+      <h3 class="st-label">Note legali</h3>
+      <div class="st-group" id="legalgroup"></div>
+
+      <p class="st-foot">Cosa cucino · versione 1.16<br>Lista della spesa, magazzino e ricette restano su questo dispositivo.</p>
     </div></div>
   </div>
 </div>
@@ -198,8 +204,24 @@
     <div class="tour-foot"><div class="tour-dots" id="tour-dots" aria-hidden="true"></div><button type="button" class="btn-ghost sm" data-tour="prev">Indietro</button><button type="button" class="btn-tom sm" data-tour="next">Avanti</button></div>
   </div>
 </div>
+<div class="sheet" id="aiok" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="aiok-t">
+  <h3 id="aiok-t">Prima di iniziare</h3>
+  <p>Le ricette le scrive <b>Google Gemini</b>, un'intelligenza artificiale. Per farlo, l'app invia a Google:</p>
+  <ul class="aiok-list"><li>gli ingredienti del magazzino e le scelte che fai;</li><li>i tuoi gusti e, se le hai indicate, allergie e intolleranze.</li></ul>
+  <p>Le ricette possono contenere errori: controlla sempre ingredienti ed etichette. Continuando confermi di avere almeno 18 anni.</p>
+  <p class="aiok-links"><button type="button" class="lnk" data-doc="privacy">Informativa sulla privacy</button> · <button type="button" class="lnk" data-doc="terms">Termini e condizioni</button> · <button type="button" class="lnk" data-doc="ai">Intelligenza artificiale</button></p>
+  <div class="sacts"><button type="button" class="btn-ghost" id="aiokno">Non ora</button><button type="button" class="btn-tom" id="aiokyes">Accetto e continuo</button></div>
+</div></div>
+<div class="doc" id="doc" role="dialog" aria-modal="true" aria-labelledby="doc-t" hidden>
+  <header class="st-head"><div class="st-wrap">
+    <button type="button" class="st-close" id="docback" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2 id="doc-t"></h2><span class="doc-sp" aria-hidden="true"></span>
+  </div></header>
+  <div class="st-body" id="docbody"><div class="st-wrap doc-in" id="docin"></div></div>
+</div>
 <div class="toast" id="toast" role="status" hidden><span id="toastmsg"></span><button type="button" id="undo">Annulla</button></div>
 
+<script src="docs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
