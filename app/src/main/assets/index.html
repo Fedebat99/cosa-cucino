@@ -11,7 +11,7 @@
 <body>
 <div class="splash" id="splash" aria-hidden="true"><svg viewBox="740 190 1100 1060"><circle class="sb" style="animation-delay:0ms" cx="1095" cy="527" r="192" fill="#F0A21A"/><circle class="sb" style="animation-delay:90ms" cx="1479" cy="527" r="192" fill="#E3170A"/><circle class="sb" style="animation-delay:180ms" cx="1096" cy="910" r="192" fill="#FFD900"/><circle class="sb" style="animation-delay:270ms" cx="1480" cy="911" r="192" fill="#F4B6C6"/><circle class="ss" style="animation-delay:380ms" cx="1113" cy="1196" r="16" fill="#F4B6C6"/><circle class="ss" style="animation-delay:415ms" cx="794" cy="616" r="28" fill="#F0A21A"/><circle class="ss" style="animation-delay:450ms" cx="1288" cy="328" r="28" fill="#F0A21A"/><circle class="ss" style="animation-delay:485ms" cx="1435" cy="240" r="17" fill="#F0A21A"/><circle class="ss" style="animation-delay:520ms" cx="896" cy="719" r="29" fill="#E3170A"/><circle class="ss" style="animation-delay:555ms" cx="1736" cy="467" r="18" fill="#E3170A"/><circle class="ss" style="animation-delay:590ms" cx="1692" cy="313" r="29" fill="#E3170A"/><circle class="ss" style="animation-delay:625ms" cx="895" cy="1106" r="16" fill="#FFD900"/><circle class="ss" style="animation-delay:660ms" cx="1679" cy="719" r="27" fill="#FFD900"/><circle class="ss" style="animation-delay:695ms" cx="1781" cy="816" r="28" fill="#F4B6C6"/><circle class="ss" style="animation-delay:730ms" cx="886" cy="329" r="16" fill="#F4B6C6"/><circle class="ss" style="animation-delay:765ms" cx="1288" cy="1128" r="27" fill="#FFFFFF"/><circle class="ss" style="animation-delay:800ms" cx="1684" cy="1106" r="16" fill="#FFFFFF"/></svg></div>
 <div class="trans" id="trans" aria-hidden="true"><div class="tin"><div class="tart"></div><div class="tname"></div></div></div>
-<header class="top"><a href="#impostazioni" class="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="gt"><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(45 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(90 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(135 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(180 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(225 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(270 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="7.3"/></g><circle class="gh" cx="12" cy="12" r="3"/></svg><span>Impostazioni</span></a><div class="wrap">
+<header class="top"><button type="button" class="gear" id="opengear" aria-label="Apri le impostazioni" aria-haspopup="dialog" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="gt"><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(45 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(90 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(135 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(180 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(225 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(270 12 12)"/><rect x="10.2" y="1.4" width="3.6" height="5.2" rx="1" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="7.3"/></g><circle class="gh" cx="12" cy="12" r="3"/></svg></button><div class="wrap">
   <div class="hero">
     <div>
       <h1 class="brand">Cosa cucino</h1>
@@ -137,25 +137,6 @@
   <div class="grid" id="saved"></div>
 </section>
 
-<!-- 4. IMPOSTAZIONI -->
-<section id="v-impostazioni" aria-labelledby="h-set" hidden>
-  <div class="head"><span class="art art-set"><svg viewBox="0 0 200 200" aria-hidden="true"><g class="cog" fill="#FFFFFF"><circle cx="100" cy="38" r="17"/><circle cx="144" cy="56" r="17"/><circle cx="162" cy="100" r="17"/><circle cx="144" cy="144" r="17"/><circle cx="100" cy="162" r="17"/><circle cx="56" cy="144" r="17"/><circle cx="38" cy="100" r="17"/><circle cx="56" cy="56" r="17"/><circle cx="100" cy="100" r="56"/></g><circle cx="100" cy="100" r="24" fill="#F0A21A"/><circle class="s1" cx="170" cy="30" r="11" fill="#FFD900"/><circle class="s2" cx="30" cy="172" r="9" fill="#F4B6C6"/><circle class="s3" cx="176" cy="168" r="7" fill="#E3170A"/></svg></span><div><h2 id="h-set">Impostazioni</h2><p>Scegli come funziona l'app.</p></div></div>
-  <div class="board setcard">
-    <div class="setrow"><div><b>Calorie nelle ricette</b><p>Se le spegni, le ricette hanno porzioni normali per una persona e l'app non controlla le calorie.</p></div><label class="sw"><input type="checkbox" id="opt-kcal" aria-label="Calorie nelle ricette"><span></span></label></div>
-  </div>
-  <div class="board setcard">
-    <h3>Menu del giorno</h3>
-    <p class="setp">Ogni giorno un pranzo e una cena sani ma gustosi, sempre diversi, pensati con quello che hai nel magazzino.</p>
-    <div class="setrow"><div><b>Notifica giornaliera</b><p id="nstate"></p></div><label class="sw"><input type="checkbox" id="opt-daily" aria-label="Notifica giornaliera"><span></span></label></div>
-    <div class="setrow" id="timerow"><div><b>Orario</b><p>Quando vuoi ricevere il menu</p></div><input type="time" id="opt-time" value="12:00" aria-label="Orario della notifica"></div>
-    <p class="setnote" id="exactnote" hidden>Per ricevere la notifica all'orario esatto, consenti all'app “Sveglie e promemoria”. <button type="button" class="btn-ghost sm" id="openexact">Consenti</button></p>
-    <div class="acts" style="margin-top:14px"><button type="button" class="btn-tom" id="mkday">Crea ora il menu di oggi</button><button type="button" class="btn-ghost" id="testnot">Prova la notifica</button></div>
-  </div>
-  <div class="board setcard">
-    <div class="setrow"><div><b>Collegamento AI</b><p>Chiave Gemini: <span id="kstate"></span></p></div><a href="#crea" class="btn-ghost sm linkbtn" id="gokey">Gestisci</a></div>
-  </div>
-</section>
-
 </div></main>
 <footer><div class="wrap">Lista della spesa, magazzino e ricette salvate restano su questo dispositivo. Calorie e valori sono stime dell'AI: pesa gli ingredienti per restare nel tuo obiettivo e controlla sempre allergeni e cotture.</div></footer>
 <div class="sheet" id="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="sh-t">
@@ -163,6 +144,38 @@
   <div id="shrows"></div>
   <div class="sacts"><button type="button" class="btn-ghost" id="shno">Annulla</button><button type="button" class="btn-tom" id="shok">Metti nel magazzino</button></div>
 </div></div>
+<div class="settings" id="settings" role="dialog" aria-modal="true" aria-labelledby="st-title" hidden>
+  <div class="st-panel">
+    <header class="st-head"><div class="st-wrap">
+      <h2 id="st-title">Impostazioni</h2>
+      <button type="button" class="st-close" id="closeset" aria-label="Chiudi le impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div></header>
+    <div class="st-body" id="stbody"><div class="st-wrap">
+
+      <h3 class="st-label">Ricette</h3>
+      <div class="st-group">
+        <div class="st-row"><span class="st-ic" style="--c:var(--ora)" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path d="M12 3c.6 3.2 4.8 5.2 4.8 9.6A4.8 4.8 0 0 1 12 17.4a4.8 4.8 0 0 1-4.8-4.8c0-2 1-3.3 2-4.3.2 1.6 1 2.6 2 2.8C11 8.6 11.4 5.4 12 3Z"/><rect x="5" y="19" width="14" height="2" rx="1"/></g></svg></span><div class="st-txt"><b id="lbl-kcal">Calorie nelle ricette</b><span>Se le spegni, le ricette hanno porzioni normali per una persona e l'app non controlla le calorie.</span></div><label class="sw"><input type="checkbox" id="opt-kcal" aria-labelledby="lbl-kcal"><span></span></label></div>
+      </div>
+
+      <h3 class="st-label">Menu del giorno</h3>
+      <div class="st-group">
+        <div class="st-hero"><span class="st-ic" style="--c:var(--red)" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.45) translate(-12 -12)"><path d="M4 12h16v1.5a8 8 0 0 1-16 0Z"/><circle cx="9" cy="9" r="2.6"/><circle cx="14.5" cy="7.6" r="3.1"/></g></svg></span><p>Ogni giorno un pranzo e una cena sani ma gustosi, sempre diversi, pensati con quello che hai nel magazzino.</p></div>
+        <div class="st-row"><span class="st-ic" style="--c:var(--yel);--g:#2a2100" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.08) translate(-12 -12)"><path d="M12 3a5.5 5.5 0 0 0-5.5 5.5v3.7L5 15.5h14l-1.5-3.3V8.5A5.5 5.5 0 0 0 12 3Z"/><circle cx="12" cy="18.6" r="2.2"/></g></svg></span><div class="st-txt"><b id="lbl-daily">Notifica giornaliera</b><span id="nstate"></span></div><label class="sw"><input type="checkbox" id="opt-daily" aria-labelledby="lbl-daily"><span></span></label></div>
+        <div class="st-row" id="timerow"><span class="st-ic" style="--c:var(--pink);--g:#4a1424" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.05) translate(-12 -12)"><path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 2.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2Z"/><rect x="11" y="7" width="2" height="5.6" rx="1"/><rect x="11" y="11.2" width="2" height="4.6" rx="1" transform="rotate(-60 12 12.2)"/></g></svg></span><div class="st-txt"><b id="lbl-time">Orario</b><span>Quando vuoi ricevere il menu</span></div><input type="time" id="opt-time" value="12:00" aria-labelledby="lbl-time"></div>
+        <div class="st-note" id="exactnote" hidden><p>Per ricevere la notifica all'orario esatto, consenti all'app “Sveglie e promemoria”.</p><button type="button" class="btn-ghost sm" id="openexact">Consenti</button></div>
+        <button type="button" class="st-row st-link" id="testnot"><span class="st-ic" style="--c:#8a8580" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(0.95) translate(-12 -12)"><path d="M3.5 11.2 19.6 4.4c.8-.3 1.5.4 1.2 1.2l-6.8 16.1c-.3.8-1.5.7-1.7-.1l-1.6-6.2-6.2-1.6c-.8-.2-.9-1.4-.1-1.7Z"/></g></svg></span><span class="st-txt"><b>Prova la notifica</b><span>Ne ricevi subito una di esempio</span></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <button type="button" class="btn-tom st-cta" id="mkday">Crea ora il menu di oggi</button>
+
+      <h3 class="st-label">Collegamento AI</h3>
+      <div class="st-group">
+        <button type="button" class="st-row st-link" id="gokey"><span class="st-ic" style="--c:#3a8f6b" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(1.1) translate(-12 -12)"><path fill-rule="evenodd" d="M8.5 6a5 5 0 0 1 4.6 7h1.4l1.5-1.5 1.5 1.5 1.5-1.5L21 13.5 19 15.5H13.1A5 5 0 1 1 8.5 6Zm-1 3.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></g></svg></span><span class="st-txt"><b>Chiave Gemini</b><span id="kstate"></span></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+
+      <p class="st-foot">Cosa cucino · versione 1.10<br>Lista della spesa, magazzino e ricette restano su questo dispositivo.</p>
+    </div></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden><span id="toastmsg"></span><button type="button" id="undo">Annulla</button></div>
 
 <script src="app.js"></script>
