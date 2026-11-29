@@ -363,7 +363,7 @@ async function askGemini(prompt,onTry,deadline){
     const t0=Date.now();
     try{
       const call=think=>fetchT(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.85,maxOutputTokens:4096,...(think?{thinkingConfig:think}:{})}})},tmo);
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.7,maxOutputTokens:4096,...(think?{thinkingConfig:think}:{})}})},tmo);
       let r=await call(thinkCfg(m));
       /* se il modello non accetta l'impostazione del ragionamento, riprovo senza */
       if(r.status===400&&thinkCfg(m)){const msg=await gErr(r.clone());if(/think/i.test(msg))r=await call(null)}
@@ -419,23 +419,42 @@ function explain(e){
 }
 
 /* regole di gusto, valide per ricette e menu del giorno */
-const GUSTO=`COME RENDERLO DAVVERO BUONO (fondamentale):
-- Parti da abbinamenti collaudati (cucina italiana, mediterranea o piatti noti nel mondo): niente accostamenti strani o casuali solo per usare gli ingredienti.
-- Equilibra i sapori: sapido, acido (limone, aceto, pomodoro, yogurt), una punta di dolce, e umami (formaggi stagionati, pomodoro, funghi) quando disponibili e compatibili con le regole.
-- Crea contrasto di consistenze: qualcosa di cremoso o morbido e qualcosa di croccante.
-- Costruisci il sapore con la tecnica: rosola o tosta per la crosticina, parti da un fondo aromatico (aglio, cipolla, erbe), manteca, e chiudi con un tocco fresco (erbe, scorza di agrumi, olio a crudo).
-- Sala nei momenti giusti e usa dosi realistiche per una persona.
-- Scegli la tecnica più rapida che dia il miglior risultato e fai i passaggi in parallelo (per esempio, mentre l'acqua bolle prepari il condimento).
+const gusto=m=>`COME RAGIONARE PRIMA DI SCRIVERE (fondamentale, è la parte più importante):
+1. Per ogni portata pensa prima a un PIATTO VERO DI RIFERIMENTO, che esiste davvero nella cucina italiana o internazionale e che un cuoco servirebbe (per esempio "panna cotta", "frittata di zucchine", "pasta al limone"). Scrivilo nel campo "riferimento". La ricetta può essere una variante, ma deve restare riconoscibile.
+2. Poi guarda il magazzino ingrediente per ingrediente e chiediti: "questo ingrediente si usa davvero in questo tipo di piatto?". Ragiona sul ruolo di ogni ingrediente (dolce o salato, base, condimento, aroma) e sul tipo di portata. Metti in "adatti" quelli che c'entrano e in "scartati" gli altri, ognuno con il motivo in poche parole.
+3. Usa SOLO gli ingredienti "adatti". Non devi usare tutto il magazzino: è normale scartarne molti.
+4. Se gli ingredienti adatti non bastano per un piatto buono, ${m==='0'?'fai il piatto più semplice e classico possibile con quei pochi ingredienti adatti (anche solo due o tre) e spiegalo in "nota". Non ripiegare mai su ingredienti che non c\'entrano':'aggiungi tra quelli da comprare gli ingredienti che servono davvero al piatto di riferimento (entro il limite), invece di forzare quelli che non c\'entrano'}.
+5. Controllo finale: rileggi la ricetta come un cuoco esperto. Se un ingrediente stona con il piatto, toglilo.
+COME RENDERLO BUONO:
+- Equilibra i sapori (sapido o dolce, una nota acida, umami quando ha senso) e crea contrasto di consistenze (cremoso e croccante).
+- Costruisci il sapore con la tecnica giusta per quel piatto e chiudi con un tocco fresco quando serve.
+- Dosi realistiche per una persona. Scegli la tecnica più rapida che dia un buon risultato e fai i passaggi in parallelo.
 Nel campo "abbinamento" spiega in massimo 15 parole perché questi sapori stanno bene insieme.
 `;
+/* rete di sicurezza: ingredienti salati in un dolce e viceversa */
+const SALATO=['cipoll','agli','porro','porri','scalogn','acciug','alici','tonno','salmon','pesce','merluzz','gamber','carne','pollo','tacchin','manzo','vitell','maial','prosciutt','salam','speck','pancett','guancial','salsicc','wurstel','bresaol','cappero','capperi','olive','oliva','peperon','melanzan','zucchin','fungh','porcin','cavol','broccol','spinac','sedan','pomodor','parmigian','pecorin','grana','gorgonzol','provol','scamorz','asiago','fontina','emmental','tofu','lenticch','fagiol','piselli','patat','lattuga','rucola','acetosa','senape','maiones'];
+const DOLCE_KO=['cioccolat','nutella','cacao','zucchero a velo','crema pasticcera','marmellat','confettur','panna montata'];
+const tok=n=>norm(n).split(/[^a-z0-9]+/).filter(Boolean);
+/* nomi di ingredienti salati presenti in una portata dolce (l'olio d'oliva in un dolce è ammesso) */
+const salatiIn=list=>list.filter(x=>{const t=tok(x.nome);if(t.includes('olio'))return false;return SALATO.some(k=>t.some(w=>w.startsWith(k)))}).map(x=>x.nome);
+function incoerenze(r,an){
+  const out=[];
+  /* l'AI usa un ingrediente che lei stessa aveva scartato come non adatto */
+  const sc=[];const walk=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o.scartati))o.scartati.forEach(x=>sc.push(String(x).split(/[:(\-–]/)[0].trim()));Object.values(o).forEach(v=>{if(v&&typeof v==='object'&&!Array.isArray(v))walk(v)})};walk(an);
+  const used=(Array.isArray(r.ingredienti)?r.ingredienti:[]).map(x=>x.nome);
+  const contra=used.filter(u=>sc.some(z=>z&&(norm(z)===norm(u)||sameIng(z,u))));
+  if(contra.length)out.push(`usa ingredienti che lei stessa aveva giudicato non adatti: ${[...new Set(contra)].join(', ')}`);
+  (Array.isArray(r.portate)?r.portate:[]).forEach(p=>{
+    const ing=Array.isArray(p.ingredienti)?p.ingredienti:[];
+    if(p.tipo==='dolce'){const b=salatiIn(ing);if(b.length)out.push(`il dolce contiene ingredienti salati: ${[...new Set(b)].join(', ')}`)}
+    if(['primo','secondo','contorno','antipasto'].includes(p.tipo)){const b=ing.filter(x=>DOLCE_KO.some(k=>norm(x.nome).includes(k))).map(x=>x.nome);if(b.length)out.push(`il ${p.tipo} contiene ingredienti da dolce: ${[...new Set(b)].join(', ')}`)}
+  });
+  return out;
+}
 /* tre direzioni diverse per le tre proposte, chieste in parallelo */
 function angles(){
-  const st=$('#stile').value;
-  const base=st==='qualsiasi'
-    ?['un grande classico della cucina italiana, fatto alla perfezione','un piatto ispirato a un\'altra cucina (mediterranea, mediorientale, asiatica o sudamericana) adattato a quello che ho','un\'idea originale ma dai sapori sicuri, da trattoria moderna']
-    :[`la versione più classica e golosa, stile ${st}`,`una variante fresca e leggera, stile ${st}`,`una variante ricca e confortante, stile ${st}`];
-  const prot=mag.filter(x=>num(x.q)>0&&!hasAny(norm(x.n),BASICS)).map(x=>x.n).sort(()=>Math.random()-.5);
-  return base.map((a,i)=>a+(prot.length>=3?`. Ingrediente protagonista consigliato: ${prot[i]} (se non ha senso con le regole, scegline un altro)`:''));
+  const st=$('#stile').value,x=st==='qualsiasi'?'':`, stile ${st}`;
+  return [`un grande classico, fatto alla perfezione${x}`,`una versione fresca e leggera${x}`,`una versione casalinga e confortante${x}`];
 }
 let shown=[],recs=[];
 function prompt(angle){
@@ -458,11 +477,11 @@ REGOLE OBBLIGATORIE, da rispettare tutte:
 7. STILE: ${stile}.${wish?`\n8. RICHIESTA PARTICOLARE: ${wish}.`:''}
 ${shown.length?`Non ripetere queste ricette già proposte e cambia tipo di piatto: ${shown.join('; ')}.\n`:''}
 ${prefsText()}Se le regole insieme rendono impossibile una ricetta (per esempio un dolce vegano senza ingredienti adatti), proponi comunque la soluzione più vicina e spiega cosa non hai potuto rispettare nel campo "nota". Altrimenti lascia "nota" vuota.
-${GUSTO}Descrizione in massimo 15 parole. Procedimento in massimo 5 passaggi brevi e chiari per ogni portata. Consiglio in massimo 15 parole. "tipo" deve essere esattamente una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
+${gusto(m)}Descrizione in massimo 15 parole. Procedimento in massimo 5 passaggi brevi e chiari per ogni portata. Consiglio in massimo 15 parole. "tipo" deve essere esattamente una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
 Per ogni ingrediente indica quantità a crudo come numero "q" e unità "u" tra "g", "ml" o "pz", e le kcal di quella quantità con valori realistici. Per sale, pepe e spezie usa q 0 e u "q.b.". Usa per "nome" lo stesso nome del mio magazzino quando l'ingrediente viene da lì.
 VELOCITÀ: rispondi subito, senza cercare la soluzione perfetta. Se i vincoli sono stretti (poche calorie o pochi ingredienti) scegli piatti semplici e porzioni piccole: i grammi esatti per le calorie li ricalcola l'app.
 Rispondi SOLO con JSON valido, senza testo e senza blocchi di codice:
-{"ricette":[{"nome":"nome della proposta","descrizione":"una frase invitante","abbinamento":"","tempo":"20 min in tutto","difficolta":"facile","portate":[{"tipo":"secondo","nome":"","ingredienti":[{"nome":"","q":0,"u":"g","kcal":0,"da_comprare":false}],"passaggi":["passo 1"]}],"proteine_g":0,"carboidrati_g":0,"grassi_g":0,"consiglio":"un trucco utile","nota":""}]}
+{"analisi":{"riferimento":"piatto vero a cui ti ispiri","adatti":["ingrediente"],"scartati":["ingrediente: perché non c'entra"]},"ricette":[{"nome":"nome della proposta","descrizione":"una frase invitante","abbinamento":"","tempo":"20 min in tutto","difficolta":"facile","portate":[{"tipo":"secondo","nome":"","ingredienti":[{"nome":"","q":0,"u":"g","kcal":0,"da_comprare":false}],"passaggi":["passo 1"]}],"proteine_g":0,"carboidrati_g":0,"grassi_g":0,"consiglio":"un trucco utile","nota":""}]}
 Tutto in italiano.`;
 }
 
@@ -573,6 +592,7 @@ function verify(r,set){
   allergyHits(names).reverse().forEach(([a,l])=>warns.unshift(`Allergia (${a}): contiene ${l.join(', ')}`));
   const dn=[...new Set(names.filter(n=>pf.no.some(d=>hitTerm(n,d))))];
   if(dn.length)warns.push(`contiene cose che non ti piacciono: ${dn.join(', ')}`);
+  incoerenze(r).forEach(w=>warns.unshift(w));
   if(r.nota)warns.push(String(r.nota));
   r.check={warns,fixed};
   return r;
@@ -706,12 +726,18 @@ async function crea(more){
   const ang=angles();
   const one=async i=>{
     try{
-      const p=prompt(ang[i]);
-      const text=getKey()?await askGemini(p,null,dl):(await claudeSample(p,{cache:false,signal:ctl.signal})).text;
-      let data;try{data=parseJSON(text||'')}catch(x){throw new Error('json')}
-      const r=(data.ricette||[]).filter(x=>x&&x.nome)[0];if(!r)throw new Error('vuoto');
-      if(recs.some(x=>norm(x.nome)===norm(r.nome)))throw new Error('vuoto');
-      const v=verify({...r,id:uid(),target:useKcal?+kc.value:0},set);
+      let p=prompt(ang[i]),v=null;
+      /* se la ricetta usa ingredienti fuori posto, la scarto e ne chiedo un'altra finché c'è tempo */
+      for(let tent=0;tent<2;tent++){
+        const text=getKey()?await askGemini(p,null,dl):(await claudeSample(p,{cache:false,signal:ctl.signal})).text;
+        let data;try{data=parseJSON(text||'')}catch(x){throw new Error('json')}
+        const r=(data.ricette||[]).filter(x=>x&&x.nome)[0];if(!r)throw new Error('vuoto');
+        if(recs.some(x=>norm(x.nome)===norm(r.nome)))throw new Error('vuoto');
+        flatten(r);const inc=incoerenze(r,data.analisi);
+        if(inc.length&&tent===0&&dl-Date.now()>9000){p=prompt(ang[i])+`\nATTENZIONE: la proposta "${r.nome}" è stata scartata perché ${inc.join('; ')}. Riparti da un piatto vero di riferimento e usa solo ingredienti adatti a quel piatto.`;continue}
+        if(inc.length)throw new Error('vuoto');
+        v=verify({...r,id:uid(),target:useKcal?+kc.value:0},set);break;
+      }
       recs.push(v);shown.push(v.nome);ok++;
       if(skel.isConnected)skel.insertAdjacentHTML('beforebegin',card(v,'new'));else out.insertAdjacentHTML('beforeend',card(v,'new'));
       if(ok===1)skel.querySelector('p').textContent='Le altre proposte stanno arrivando…';
@@ -758,11 +784,11 @@ REGOLE OBBLIGATORIE:
 7. STILE: ${stile}.
 8. NON riproporre questi piatti dei giorni scorsi: {{EVITA}}.
 ${prefsText()}Se le regole rendono impossibile un pasto, proponi la soluzione più vicina e spiegalo nel campo "nota", altrimenti lascia "nota" vuota.
-${GUSTO}Descrizione in massimo 15 parole. Procedimento in massimo 5 passaggi brevi per ogni portata. "tipo" deve essere una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
+${gusto(m)}Descrizione in massimo 15 parole. Procedimento in massimo 5 passaggi brevi per ogni portata. "tipo" deve essere una di queste parole: colazione, spuntino, antipasto, primo, secondo, contorno, dolce.
 Per ogni ingrediente indica quantità a crudo come numero "q" e unità "u" tra "g", "ml" o "pz", e le kcal di quella quantità. Per sale, pepe e spezie usa q 0 e u "q.b.". Usa per "nome" lo stesso nome del mio magazzino quando l'ingrediente viene da lì.
 VELOCITÀ: rispondi subito, senza cercare la soluzione perfetta. Se i vincoli sono stretti (poche calorie o pochi ingredienti) scegli piatti semplici e porzioni piccole: i grammi esatti per le calorie li ricalcola l'app.
 Rispondi SOLO con JSON valido, senza testo e senza blocchi di codice:
-{"ricette":[{"momento":"pranzo","nome":"","descrizione":"una frase invitante","abbinamento":"","tempo":"20 min in tutto","difficolta":"facile","portate":[{"tipo":"secondo","nome":"","ingredienti":[{"nome":"","q":0,"u":"g","kcal":0,"da_comprare":false}],"passaggi":["passo 1"]}],"proteine_g":0,"carboidrati_g":0,"grassi_g":0,"consiglio":"","nota":""},{"momento":"cena", "...":"stessi campi"}]}
+{"analisi":{"pranzo":{"riferimento":"","adatti":[],"scartati":[]},"cena":{"riferimento":"","adatti":[],"scartati":[]}},"ricette":[{"momento":"pranzo","nome":"","descrizione":"una frase invitante","abbinamento":"","tempo":"20 min in tutto","difficolta":"facile","portate":[{"tipo":"secondo","nome":"","ingredienti":[{"nome":"","q":0,"u":"g","kcal":0,"da_comprare":false}],"passaggi":["passo 1"]}],"proteine_g":0,"carboidrati_g":0,"grassi_g":0,"consiglio":"","nota":""},{"momento":"cena", "...":"stessi campi"}]}
 Tutto in italiano.`;
 }
 let oggiRecs=[],busyDay=false,curView='magazzino';
@@ -1147,7 +1173,7 @@ window.ccNotif=()=>renderSettings();
 window.ccResume=()=>{if(panel&&panel.id==='settings')renderSettings();syncDaily();setHead(curView)};
 window.ccOpen=()=>{const o=AND?AND.takeOpen():'';if(o==='oggi')openOggi()};
 
-const APPV='1.17';
+const APPV='1.18';
 {const sf=document.querySelector('.st-foot');if(sf&&sf.firstChild)sf.firstChild.textContent='Cosa cucino · versione '+APPV;}
 applyKcal();renderMag();saveSaved();saveSpesa();route();syncDaily();
 if(daily.on&&!aiOk&&AND)setTimeout(()=>needAi(()=>{syncDaily()}),2300);
