@@ -602,25 +602,34 @@ function verify(r,set){
 const qtxt=x=>x.u==='q.b.'||(!num(x.q)&&!x.quantita)?'q.b.':x.quantita&&!num(x.q)?x.quantita:`${fmt(num(x.q))} ${x.u||'g'}`;
 const total=r=>Math.round((r.ingredienti||[]).reduce((a,x)=>a+num(x.kcal),0));
 const isSaved=r=>saved.some(s=>s.id===r.id);
-function card(r,mode){
+/* scheda ricetta: chiusa mostra titolo, calorie e descrizione; si apre per leggere tutto.
+   open=true per la ricetta del menu di oggi, che si legge già in un pannello a parte */
+function card(r,mode,open){
   const ing=Array.isArray(r.ingredienti)?r.ingredienti:[];
+  const alg=r.check&&r.check.warns.filter(w=>w.startsWith('Allergia'));
+  const warn=r.check&&r.check.warns.some(w=>!w.startsWith('Allergia'));
   const sum=total(r),target=num(r.target)||(useKcal?+kc.value:0),real=target?Math.round(sum/target*100):0,pct=Math.min(100,real);
   const sv=isSaved(r);
-  return `<article class="rec" data-id="${esc(r.id)}">
+  const mid='rm-'+esc(r.id)+(mode==='saved'?'-s':'');
+  return `<article class="rec${open?' open':''}" data-id="${esc(r.id)}">
+    <div class="rsum" data-a="apri">
     <div class="rtop"><div><h3>${esc(r.nome)}</h3>
     <div class="meta"><span class="aitag">Creata con IA</span>${r.momento?`<span class="mom">${esc(r.momento)}</span>`:''}${isMenu(r)&&r.portate.length>1?`<span>${esc(r.portate.length)} portate</span>`:''}<span>${esc(r.tempo)}</span><span>${esc(r.difficolta)}</span><span>1 persona</span></div></div>
     <div class="kdisc" aria-label="${esc(sum)} chilocalorie"><div><b>${esc(sum)}</b><small>kcal</small></div></div></div>
     ${mode==='saved'&&r.data?`<div class="date">Salvata il ${esc(new Date(r.data).toLocaleDateString('it-IT',{day:'numeric',month:'long'}))}${r.cucinata?` · cucinata ${esc(r.cucinata)} ${r.cucinata===1?'volta':'volte'}`:''}</div>`:''}
     <p>${esc(r.descrizione)}</p>
+    ${alg&&alg.length?`<div class="chk alg" role="alert"><b>Attenzione alle allergie</b>${alg.map(w=>`<div>${esc(w.replace(/^Allergia \((.*?)\)/,(m,a)=>cap1(a)))}</div>`).join('')}</div>`:''}
+    </div>
+    ${open?'':`<button type="button" class="rtog" data-a="apri" aria-expanded="false" aria-controls="${mid}"><span>Leggi la ricetta</span>${warn?'<i class="rdot" title="Ci sono avvisi"></i>':''}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
+    <div class="rmore" id="${mid}"${open?'':' inert'}><div class="rin">
     ${r.abbinamento?`<p class="abb"><b>Perché funziona:</b> ${esc(r.abbinamento)}</p>`:''}
-    ${r.check&&r.check.warns.some(w=>w.startsWith('Allergia'))?`<div class="chk alg" role="alert"><b>Attenzione alle allergie</b>${r.check.warns.filter(w=>w.startsWith('Allergia')).map(w=>`<div>${esc(w.replace(/^Allergia \((.*?)\)/,(m,a)=>cap1(a)))}</div>`).join('')}</div>`:''}
     ${r.check?(r.check.warns.some(w=>!w.startsWith('Allergia'))?`<div class="chk warn"><b>Attenzione</b>${r.check.warns.filter(w=>!w.startsWith('Allergia')).map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:`<div class="chk ok">Rispetta le tue impostazioni${r.check.fixed?` · ${esc(r.check.fixed)}`:''}</div>`):''}
     ${target?`<div class="goal"><span>${esc(real)}% del tuo obiettivo di ${esc(target)} kcal</span>
     <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`:''}
     <div class="macro"><div><span><b>${esc(Math.round(num(r.proteine_g)))} g</b>proteine</span></div><div><span><b>${esc(Math.round(num(r.carboidrati_g)))} g</b>carboidrati</span></div><div><span><b>${esc(Math.round(num(r.grassi_g)))} g</b>grassi</span></div></div>
     ${portateHTML(r)}
     ${ing.some(x=>x.da_comprare)?'<div class="legend">In rosso: da comprare</div>':''}
-    <details class="steps"><summary>Procedimento</summary>
+    <details class="steps" open><summary>Procedimento</summary>
       ${stepsHTML(r)}
       ${r.consiglio?`<div class="tip"><b>Consiglio:</b> ${esc(r.consiglio)}</div>`:''}
     </details>
@@ -630,6 +639,7 @@ function card(r,mode){
       <button type="button" class="btn-ghost sm" data-a="cucinata">L'ho cucinata</button>
       <button type="button" class="btn-ghost sm" data-a="copia">Copia</button>
     </div>
+    </div></div>
   </article>`;
 }
 const rows=list=>`<table><tbody>${list.map(x=>`<tr class="${x.da_comprare?'miss':''}"><td>${esc(x.nome)}</td><td class="g">${esc(qtxt(x))}</td><td class="n">${esc(Math.round(num(x.kcal)))} kcal</td></tr>`).join('')}</tbody></table>`;
@@ -674,10 +684,18 @@ function cooked(r){
   toast(changed.length?`Magazzino aggiornato: ${changed.length} ingredienti scalati${gone.length?`, finiti: ${gone.join(', ')}`:''}`:'Nessun ingrediente del magazzino da scalare',changed.length?()=>{mag=prev;renderMag()}:null);
   if(!$('#v-salvate').hidden)renderSaved();
 }
+function toggleCard(c){
+  if(!c||!c.querySelector('.rtog'))return;
+  const on=!c.classList.contains('open');c.classList.toggle('open',on);
+  const t=c.querySelector('.rtog'),m=c.querySelector('.rmore');
+  t.setAttribute('aria-expanded',String(on));t.querySelector('span').textContent=on?'Chiudi':'Leggi la ricetta';
+  if(on)m.removeAttribute('inert');else{m.setAttribute('inert','');const r=c.getBoundingClientRect();if(r.top<0)c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+}
 function onCard(e,list){
-  const b=e.target.closest('button[data-a]');if(!b)return;
+  const b=e.target.closest('button[data-a],.rsum[data-a]');if(!b)return;
   const id=b.closest('.rec').dataset.id,r=list().find(x=>x.id===id);if(!r)return;
   const a=b.dataset.a;
+  if(a==='apri'){toggleCard(b.closest('.rec'));return}
   if(a==='copia')copy(asText(r),b);
   if(a==='spesa'){
     const prev=JSON.parse(JSON.stringify(spesa));const buy=(r.ingredienti||[]).filter(x=>x.da_comprare);
@@ -749,7 +767,7 @@ async function crea(more){
     skel.remove();
     const secs=Math.round((Date.now()-t0)/1000);
     if(!ok)throw lastErr||new Error('vuoto');
-    st.textContent=`${recs.length} ${word} per 1 persona${useKcal?`, circa ${kc.value} kcal ciascun${pasti.length>1?'o':'a'}`:''} (in ${secs} s)${ko?` · ${ko===1?'1 proposta non è arrivata':ko+' proposte non sono arrivate'} in tempo`:''}. Salva ${pasti.length>1?'quelli':'quelle'} che ti piacciono.`;
+    st.textContent=`${recs.length} ${recs.length===1&&word==='ricette'?'ricetta':word} per 1 persona${useKcal?`, circa ${kc.value} kcal${recs.length>1?` ciascun${pasti.length>1?'o':'a'}`:''}`:''} (in ${secs} s)${ko?` · ${ko===1?'1 proposta non è arrivata':ko+' proposte non sono arrivate'} in tempo`:''}. Salva ${pasti.length>1?'quelli':'quelle'} che ti piacciono.`;
     $('#more').hidden=false;
   }catch(e){
     skel.remove();
@@ -850,7 +868,7 @@ function openDetail(i){
   const r=oggiRecs[i];if(!r)return;
   const k=String(r.momento||'').toLowerCase().startsWith('cena')?'Cena':'Pranzo';
   $('#rd-title').textContent=k;$('#rd-kick').textContent='Menu di oggi · '+dayLabel();
-  $('#rdout').innerHTML=card(r,'new');
+  $('#rdout').innerHTML=card(r,'new',true);
   openPanel('rdet');
 }
 $('#today').addEventListener('click',e=>{
@@ -1173,7 +1191,7 @@ window.ccNotif=()=>renderSettings();
 window.ccResume=()=>{if(panel&&panel.id==='settings')renderSettings();syncDaily();setHead(curView)};
 window.ccOpen=()=>{const o=AND?AND.takeOpen():'';if(o==='oggi')openOggi()};
 
-const APPV='1.18';
+const APPV='1.19';
 {const sf=document.querySelector('.st-foot');if(sf&&sf.firstChild)sf.firstChild.textContent='Cosa cucino · versione '+APPV;}
 applyKcal();renderMag();saveSaved();saveSpesa();route();syncDaily();
 if(daily.on&&!aiOk&&AND)setTimeout(()=>needAi(()=>{syncDaily()}),2300);
