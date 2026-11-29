@@ -466,3 +466,5 @@ body.noscroll{overflow:hidden}
 .aiok-links{font-size:13.5px}
 .aiok-links .lnk{font-size:13.5px}
 .meta .aitag{background:var(--pinksoft);color:light-dark(#9c2f4e,#f4b6c6);border-color:var(--pink)}
+.rec p.abb{font-size:13.5px;color:var(--ink);background:var(--orasoft);border-radius:12px;padding:8px 12px;line-height:1.45}
+.rec p.abb b{color:light-dark(#7a4300,#ffc56b)}
