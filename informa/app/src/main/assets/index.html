@@ -163,6 +163,29 @@
   </div>
 </div>
 
+<!-- importa il piano del nutrizionista -->
+<div class="sheet" id="sh-planimp" hidden>
+  <div class="sbox tall" role="dialog" aria-modal="true" aria-labelledby="planimp-t">
+    <div class="shead"><h3 id="planimp-t">Il piano del nutrizionista</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <p class="hint">Fotografa le pagine della scheda o scegli le foto o il PDF. Gemini la legge e la trasforma in un piano flessibile: le quantità del tuo nutrizionista restano quelle, e per ogni alimento ti propone alternative equivalenti per variare.</p>
+    <input type="file" id="planfile" accept="image/*,application/pdf" multiple hidden>
+    <button type="button" class="btn-ghost wide" id="planpick">Fotografa o scegli foto o PDF</button>
+    <div class="pfiles" id="pfiles"></div>
+    <label class="lbl" for="plantxt">Oppure incolla il testo della scheda</label>
+    <textarea id="plantxt" rows="5" placeholder="es. Colazione: latte p.s. 200 ml, fette biscottate 30 g…"></textarea>
+    <button type="button" class="btn-main" id="plango">Leggi il piano con l'AI</button>
+    <p class="status" id="planst"></p>
+  </div>
+</div>
+
+<!-- piano: tutto o un pasto -->
+<div class="sheet" id="sh-plan" hidden>
+  <div class="sbox tall" role="dialog" aria-modal="true" aria-labelledby="plan-t">
+    <div class="shead"><h3 id="plan-t">Il tuo piano</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <div id="planview"></div>
+  </div>
+</div>
+
 <!-- ripristino backup -->
 <div class="sheet" id="sh-imp" hidden>
   <div class="sbox" role="dialog" aria-modal="true" aria-labelledby="imp-t">
@@ -178,7 +201,7 @@
   <div class="sbox" role="dialog" aria-modal="true" aria-labelledby="aiok-t">
     <h3 id="aiok-t">Prima di usare l'AI</h3>
     <ul class="blist">
-      <li>Il testo che scrivi viene inviato a Google Gemini per stimare calorie e macronutrienti.</li>
+      <li>Il testo che scrivi, o le foto e il PDF del piano che scegli, vengono inviati a Google Gemini per stimare calorie e macronutrienti.</li>
       <li>Le stime dell'AI possono essere sbagliate: controllale prima di salvarle.</li>
       <li>Il resto dei tuoi dati (profilo, peso, diario) resta solo su questo telefono.</li>
     </ul>
@@ -224,13 +247,16 @@
         <div class="frow"><span>Somma al budget le calorie degli allenamenti <small>se lo attivi, quando ti alleni puoi mangiare di più</small></span><label class="sw"><input type="checkbox" id="peat"><span></span></label></div>
       </form>
 
+      <h3 class="st-label">Piano del nutrizionista</h3>
+      <div class="st-group" id="planbox"></div>
+
       <h3 class="st-label">I tuoi numeri</h3>
       <div class="st-group" id="pres"></div>
 
       <h3 class="st-label">Intelligenza artificiale</h3>
       <div class="st-group form">
-        <div class="frow col"><span>Chiave Gemini <small>serve solo per «Con l'AI». Se l'hai già in Cosa cucino, usa la stessa. La crei gratis su aistudio.google.com → Get API key.</small></span>
-          <div class="krow"><input type="password" id="pkey" placeholder="Incolla la chiave" autocomplete="off"><button type="button" class="btn-ghost" id="pkeysave">Salva</button></div>
+        <div class="frow col"><span>Chiave Gemini <small>serve per «Con l'AI» e per leggere il piano del nutrizionista. Ogni app ha la sua memoria: anche se l'hai già messa in Cosa cucino, va incollata anche qui (può essere la stessa). La crei gratis su aistudio.google.com → Get API key.</small></span>
+          <div class="krow"><input type="password" id="pkey" placeholder="Incolla la chiave" autocomplete="off"><button type="button" class="btn-ghost" id="pkeysave">Salva e prova</button></div>
           <p class="hint" id="pkeymsg"></p>
         </div>
       </div>
@@ -256,7 +282,7 @@
         </div></details>
         <details><summary>Privacy</summary><div>
           <p>Profilo, peso, diario alimentare e allenamenti restano salvati solo su questo telefono. Non abbiamo server e non raccogliamo dati.</p>
-          <p>Solo quando usi «Con l'AI», il testo che scrivi viene inviato a Google Gemini con la tua chiave, secondo i termini di Google. Non inviamo nome, peso o altri dati del profilo.</p>
+          <p>Solo quando usi «Con l'AI» o leggi il piano del nutrizionista, il testo o le immagini che scegli vengono inviati a Google Gemini con la tua chiave, secondo i termini di Google. Non inviamo nome, peso o altri dati del profilo.</p>
           <p>Puoi cancellare tutto in qualsiasi momento con «Elimina tutti i miei dati».</p>
         </div></details>
       </div>

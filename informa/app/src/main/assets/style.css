@@ -135,7 +135,7 @@ textarea{resize:vertical;line-height:1.45}
 .chart .btn-ghost{margin-top:12px;width:100%}
 
 /* fogli */
-.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:grid;align-items:end;justify-items:center;animation:fadein .2s}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;align-items:end;justify-items:center;animation:fadein .2s}
 @keyframes fadein{from{opacity:0}}
 .sbox{width:min(600px,100vw);max-height:88vh;overflow:auto;background:var(--card);border-radius:28px 28px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));animation:up .32s cubic-bezier(.2,1.1,.4,1);overscroll-behavior:contain}
 .sbox.tall{height:88vh}
@@ -261,3 +261,28 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .srow2 button{flex:none;background:var(--blue);color:#fff;min-height:46px}
 .stepsb .full{grid-column:1/-1}
 @media(max-width:380px){.stepsb{grid-template-columns:1fr;justify-items:center}.stepsb>div,.stepsb>form{width:100%}}
+/* piano del nutrizionista */
+.btn-ghost.wide{width:100%;min-height:52px;margin-top:4px}
+.pfiles{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.pfiles span{display:inline-flex;align-items:center;gap:4px;background:var(--gsoft);border-radius:99px;padding:3px 4px 3px 12px;font-size:13px;font-weight:700;max-width:100%}
+.pfiles span em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfiles button{min-height:28px;width:28px;padding:0;font-size:16px;color:var(--mute)}
+.add.plan{color:var(--violet);border-bottom:1px solid var(--line)}
+.add.plan:hover{background:var(--vsoft)}
+.pmeal{margin:18px 0 6px;font-family:var(--sans);font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.popt{border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.popt .ph{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px}
+.popt .ph b{font-size:15.5px}
+.popt .ph span{font-size:13.5px;font-weight:800;color:var(--violet);white-space:nowrap}
+.pit{padding:8px 0;border-top:1px solid var(--line)}
+.pit:first-of-type{border-top:0}
+.pit>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
+.pit>div:first-child b{font-weight:700;overflow-wrap:anywhere}
+.pit>div:first-child small{color:var(--mute);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.palts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.palts button{min-height:32px;padding:3px 11px;font-size:12.5px;font-weight:600;background:var(--soft);border:1px solid var(--line)}
+.palts button[aria-pressed=true]{background:var(--vsoft);border-color:var(--violet);color:var(--ink);font-weight:800}
+.popt .btn-main{min-height:46px;margin-top:10px;background:var(--violet);color:#fff}
+.pnotes{margin:0 0 6px;padding-left:18px;font-size:13.5px;color:var(--mute);line-height:1.45}
+.pnotes li{margin-bottom:4px}
+.plegend{font-size:12.5px;color:var(--mute);margin:4px 0 8px}
