@@ -1,5 +1,5 @@
 {
-const APPV='1.2';
+const APPV='1.3';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,10 +26,13 @@ let CF=store.get('if-cf',[]);if(!Array.isArray(CF))CF=[];
 let REC=store.get('if-rec',[]);if(!Array.isArray(REC))REC=[];
 let PLAN=store.get('if-plan',null);if(!PLAN||!Array.isArray(PLAN.meals)||!PLAN.meals.length)PLAN=null;
 let MEAS;
-const saveP=()=>{store.set('if-prof',P);MEAS=undefined};
-const saveLog=()=>{store.set('if-log',LOG);MEAS=undefined};
-const saveW=()=>{store.set('if-w',W);MEAS=undefined};
-const savePlan=()=>{store.set('if-plan',PLAN);MEAS=undefined};
+/* ponte con l'app Android (assente nell'anteprima) */
+const AND=window.IFAndroid||null;
+let NT=store.get('if-notif',null);if(!NT||typeof NT!=='object')NT={on:false,style:'sfere'};
+const saveP=()=>{store.set('if-prof',P);MEAS=undefined;syncStatus()};
+const saveLog=()=>{store.set('if-log',LOG);MEAS=undefined;syncStatus()};
+const saveW=()=>{store.set('if-w',W);MEAS=undefined;syncStatus()};
+const savePlan=()=>{store.set('if-plan',PLAN);MEAS=undefined;syncStatus()};
 /* piano del nutrizionista: calorie e macro di un giorno = somma dei pasti, ogni pasto alla media delle sue opzioni */
 const itSum=(its,k)=>its.reduce((s,x)=>s+num(x[k]),0);
 function planDay(){
@@ -192,22 +195,68 @@ function projections(){
 /* ---------- navigazione e livelli (fogli, impostazioni) ---------- */
 const VIEWS=['dieta','allenamenti','grafici'];
 const SUBS={dieta:'Segna quello che mangi.',allenamenti:'Ogni movimento conta.',grafici:'Dove stai andando.'};
-let view='dieta';
+const TITLES={dieta:'Dieta',allenamenti:'Allenamenti',grafici:'Grafici'};
+/* illustrazioni delle sezioni, animate dal CSS */
+const ARTS={
+ dieta:'<svg viewBox="0 0 100 100" aria-hidden="true"><rect class="a-fk" x="7" y="20" width="6" height="64" rx="3" fill="#D4F03C"/><rect class="a-kn" x="87" y="20" width="6" height="64" rx="3" fill="#D4F03C"/><circle cx="50" cy="52" r="33" fill="#f5f2ee"/><circle cx="50" cy="52" r="24" fill="none" stroke="#d9d4cc" stroke-width="2"/><circle class="a-b a1" cx="40" cy="46" r="10" fill="#2FBF71"/><circle class="a-b a2" cx="60" cy="48" r="9" fill="#3A86FF"/><circle class="a-b a3" cx="50" cy="63" r="8.5" fill="#9B6BFF"/></svg>',
+ allenamenti:'<svg viewBox="0 0 100 100" aria-hidden="true"><g class="a-db"><rect x="22" y="40" width="56" height="9" rx="4.5" fill="#f5f2ee"/><rect x="13" y="25" width="13" height="39" rx="5" fill="#3A86FF"/><rect x="74" y="25" width="13" height="39" rx="5" fill="#3A86FF"/><rect x="4" y="33" width="9" height="23" rx="4" fill="#8fb8ff"/><rect x="87" y="33" width="9" height="23" rx="4" fill="#8fb8ff"/></g><circle class="a-st s1" cx="26" cy="86" r="5" fill="#2FBF71"/><circle class="a-st s2" cx="42" cy="80" r="5" fill="#2FBF71"/><circle class="a-st s3" cx="58" cy="86" r="5" fill="#2FBF71"/><circle class="a-st s4" cx="74" cy="80" r="5" fill="#2FBF71"/></svg>',
+ grafici:'<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="86" width="84" height="3.5" rx="1.75" fill="#4a4a4a"/><rect class="a-bar b1" x="15" y="52" width="16" height="34" rx="4" fill="#2FBF71"/><rect class="a-bar b2" x="42" y="36" width="16" height="50" rx="4" fill="#3A86FF"/><rect class="a-bar b3" x="69" y="60" width="16" height="26" rx="4" fill="#9B6BFF"/><polyline class="a-ln" points="12,40 36,24 58,32 86,12" pathLength="1" fill="none" stroke="#D4F03C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle class="a-dot" cx="86" cy="12" r="5.5" fill="#D4F03C"/></svg>'
+};
+$$('[data-art]').forEach(a=>{a.innerHTML=ARTS[a.dataset.art]});
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let view='dieta',firstRoute=true,tx='50%',ty='10%',enterTm=null;
+document.addEventListener('click',e=>{const a=e.target.closest('.tabs a');if(a){const r=a.getBoundingClientRect();tx=Math.round(r.left+r.width/2)+'px';ty=Math.round(r.top+r.height/2)+'px'}},true);
+/* passaggio animato: un cerchio scuro si apre dal pulsante toccato con il disegno della sezione */
+function showTrans(v){
+  if(reduced())return;
+  const t=$('#trans');t.classList.remove('on');void t.offsetWidth;
+  t.style.setProperty('--x',tx);t.style.setProperty('--y',ty);
+  t.querySelector('.tart').innerHTML=ARTS[v];t.querySelector('.tname').textContent=TITLES[v];
+  t.classList.add('on');clearTimeout(showTrans.tm);showTrans.tm=setTimeout(()=>t.classList.remove('on'),950);
+  tx='50%';ty='10%';
+}
 function route(){
-  const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'dieta';
+  const h=location.hash.slice(1),prev=view;view=VIEWS.includes(h)?h:'dieta';
+  if(!firstRoute&&prev!==view)showTrans(view);
   VIEWS.forEach(v=>{$('#v-'+v).hidden=v!==view;const a=$(`.tabs a[data-t="${v}"]`);if(v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const s=$('#hsub');s.textContent=SUBS[view];s.classList.remove('swap');void s.offsetWidth;s.classList.add('swap');
-  scrollTo(0,0);render();
+  const sec=$('#v-'+view);
+  if(!firstRoute)enterSec(sec);
+  else if(!reduced()){const v0=view;setTimeout(()=>{if(view===v0){enterSec(sec);render()}},1550)}
+  scrollTo(0,0);render();firstRoute=false;
 }
+function enterSec(sec){
+  $$('.band').forEach(b=>b.classList.remove('enter'));if(reduced())return;
+  void sec.offsetWidth;sec.classList.add('enter');clearTimeout(enterTm);enterTm=setTimeout(()=>sec.classList.remove('enter'),1700);
+}
+/* numeri che salgono da zero quando entri in una sezione */
+function countUp(root){
+  if(reduced())return;
+  root.querySelectorAll('[data-n]').forEach(b=>{
+    const n=+b.dataset.n,d=+(b.dataset.dec||0),t0=performance.now()+450,dur=900;
+    const step=t=>{const p=Math.min(1,Math.max(0,(t-t0)/dur)),e=1-Math.pow(1-p,3);b.textContent=it(n*e,d);if(p<1)requestAnimationFrame(step)};
+    b.textContent=it(0,d);requestAnimationFrame(step);
+  });
+}
+const entering=id=>{const s=$(id);return s&&s.classList.contains('enter')};
+/* coriandoli colorati quando aggiungi qualcosa */
+function burst(el,cols){
+  if(!el||reduced())return;
+  const r=el.getBoundingClientRect();if(!r.width)return;const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  for(let i=0;i<14;i++){const d=document.createElement('span');d.className='burst';const s=6+Math.random()*8;d.style.cssText=`left:${cx-s/2}px;top:${cy-s/2}px;width:${s}px;height:${s}px;background:${cols[i%cols.length]}`;document.body.appendChild(d);
+    const a=Math.PI*2*i/14+Math.random()*.4,dist=46+Math.random()*44;
+    d.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist}px) scale(.3)`,opacity:0}],{duration:700,easing:'cubic-bezier(.2,.8,.4,1)'}).onfinish=()=>d.remove()}
+}
+const BRAND=['#2FBF71','#3A86FF','#9B6BFF','#D4F03C'];
 addEventListener('hashchange',route);
 const layers=[];
 function openLayer(el){
   el.hidden=false;layers.push(el);document.body.classList.add('noscroll');
   try{history.pushState({lv:layers.length},'')}catch(e){}
-  if(el.id==='settings')requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('open')));
+  if(el.matches('.settings,.doc'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('open')));
 }
 function hideLayer(el){
-  if(el.id==='settings'){el.classList.remove('open');setTimeout(()=>{if(!layers.includes(el))el.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);render()}
+  if(el.matches('.settings,.doc')){el.classList.remove('open');setTimeout(()=>{if(!layers.includes(el))el.hidden=true},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);if(el.id==='settings')render()}
   else el.hidden=true;
   if(!layers.length)document.body.classList.remove('noscroll');
 }
@@ -233,7 +282,8 @@ function renderDaybars(){
     b.querySelector('[data-d="1"]').disabled=cur>=today();
   });
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-day] [data-d]');if(!b)return;const n=+b.dataset.d;cur=n===0?today():addD(cur,n);if(cur>today())cur=today();render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-day] [data-d]');if(!b)return;const n=+b.dataset.d,old=cur;cur=n===0?today():addD(cur,n);if(cur>today())cur=today();render();
+  if(cur!==old&&!reduced())['#dsum','#meals','#stepsb','#alist'].forEach(id=>{const el=$(id);el.classList.remove('sl','sr');void el.offsetWidth;el.classList.add(cur>old?'sr':'sl')})});
 
 /* ---------- render ---------- */
 function setupBox(id){
@@ -245,7 +295,7 @@ function setupBox(id){
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-set]'))openSettings()});
 function ring(v,max,col){
   const r=56,c=2*Math.PI*r,p=max>0?Math.min(1,v/max):0;
-  return `<svg viewBox="0 0 132 132" aria-hidden="true"><circle class="bg" cx="66" cy="66" r="${r}"/><circle class="fg" cx="66" cy="66" r="${r}" stroke="${col}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p)}"/></svg>`;
+  return `<svg viewBox="0 0 132 132" aria-hidden="true"><circle class="bg" cx="66" cy="66" r="${r}"/><circle class="fg" cx="66" cy="66" r="${r}" stroke="${col}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p)}" style="--c0:${c}"/></svg>`;
 }
 const MEALS=[['colazione','Colazione'],['pranzo','Pranzo'],['cena','Cena'],['spuntino','Spuntini']];
 function renderDieta(){
@@ -255,7 +305,7 @@ function renderDieta(){
   if(ready()){
     const w=weightAt(cur),p=plan(w,cur),bud=p.budget+(P.eat?ex:0),left=bud-eat,mt=macroTargets(bud,w);
     sum.classList.toggle('over',left<0);
-    sum.innerHTML=`<div class="ring">${ring(eat,bud,'var(--green)')}<div class="in"><b>${it(Math.abs(r0(left)))}</b><small>${left>=0?'kcal restano':'kcal oltre'}</small></div></div>
+    sum.innerHTML=`<div class="ring">${ring(eat,bud,'var(--green)')}<div class="in"><b data-n="${Math.abs(r0(left))}">${it(Math.abs(r0(left)))}</b><small>${left>=0?'kcal restano':'kcal oltre'}</small></div></div>
     <div class="sumtxt">
       <div class="kv"><span>Budget del giorno</span><b>${it(r0(bud))}</b></div>
       <div class="kv"><span>Mangiate</span><b>${it(r0(eat))}</b></div>
@@ -274,6 +324,7 @@ function renderDieta(){
       ${planSlot(k).length?`<button type="button" class="add plan" data-plan-slot="${k}">+ Dal piano del nutrizionista</button>`:''}
       <button type="button" class="add" data-add-meal="${k}">+ Aggiungi a ${l.toLowerCase()}</button></div></div>`;
   }).join('');
+  if(entering('#v-dieta'))countUp(sum);
 }
 /* icone a tratto, disegnate su una griglia di 24 */
 const ICONS={
@@ -305,19 +356,20 @@ const INT=['bassa','media','alta'];
 function renderAllen(){
   setupBox('#setup-a');
   const d=peek(cur),w=weightAt(cur),n=steps(cur),tot=exKcal(cur),mins=d.a.reduce((s,a)=>s+num(a.min),0);
-  $('#stepsb').innerHTML=`<div class="ring">${ring(n,10000,'var(--blue)')}<div class="in"><b>${n?it(n):'0'}</b><small>passi</small></div></div>
+  $('#stepsb').innerHTML=`<div class="ring">${ring(n,10000,'var(--blue)')}<div class="in"><b data-n="${n}">${n?it(n):'0'}</b><small>passi</small></div></div>
     <div><h3>${svgI('steps')}Passi del giorno</h3>
     ${n&&ready()?`<div class="kv"><span>Distanza</span><b>${it(stepsKm(n),1)} km</b></div><div class="kv"><span>Calorie in più</span><b>+${it(r0(stepKcal(cur)))} kcal</b></div>`:`<p class="hint">Tutti i passi della giornata, anche al lavoro: li trovi nel contapassi del telefono o dello smartwatch.</p>`}
     </div>
     <form class="srow2 full" id="stepsf" autocomplete="off"><input type="number" id="stepsv" inputmode="numeric" min="0" max="100000" step="1" placeholder="Passi di oggi, es. 12000" value="${n||''}" aria-label="Passi del giorno"><button type="submit">${n?'Aggiorna':'Salva'}</button></form>
     ${n?`<p class="hint full">Il budget di questo giorno usa i tuoi passi al posto del livello di attività della scheda. Se il contapassi conta anche i passi di un allenamento segnato qui sotto, togli quell'allenamento o i suoi passi.</p>`:''}`;
+  if(entering('#v-allenamenti'))countUp($('#stepsb'));
   $('#aday').textContent=d.a.length?`${it(r0(tot))} kcal · ${it(mins)} min`:'';
   $('#alist').innerHTML=d.a.length?d.a.map(a=>`<div class="row arow" data-id="${esc(a.id)}">${icon(a.icon)}<span class="nm">${esc(a.name)}<small>${it(num(a.min))} min · intensità ${INT[a.int]||'media'}${num(a.watch)>0?' · dallo smartwatch':''}</small></span><span class="kc">${it(r0(actKcal(a,w)))} kcal</span><button type="button" class="del" data-del-act aria-label="Togli ${esc(a.name)}">×</button></div>`).join(''):'<div class="empty">Nessun allenamento in questo giorno. Conto solo le calorie in più rispetto allo stare fermi.</div>';
 }
 document.addEventListener('submit',e=>{
   if(e.target.id!=='stepsf')return;e.preventDefault();
   const v=Math.round(num($('#stepsv').value));if(v<0||v>100000){$('#stepsv').focus();return}
-  const dd=day(cur),prev=dd.steps;if(v>0)dd.steps=v;else delete dd.steps;saveLog();render();
+  const dd=day(cur),prev=dd.steps;if(v>0)dd.steps=v;else delete dd.steps;saveLog();render();if(v>0)burst($('#stepsb .ring'),['#3A86FF','#8fb8ff','#2FBF71']);
   toast(v?`Passi salvati: ${it(v)}${ready()?` · +${it(r0(stepKcal(cur)))} kcal`:''}`:'Passi tolti',()=>{if(prev)dd.steps=prev;else delete dd.steps;saveLog();render()});
 });
 function render(){
@@ -393,13 +445,13 @@ $('#qty-ok').addEventListener('click',()=>{
   const x=selF,g=num($('#qty-g').value);if(!(g>0)){$('#qty-g').focus();return}
   const f=g/100,meal=$('#qty-meal').value;
   addFood(meal,{name:x[0],g,kcal:x[1]*f,p:x[2]*f,c:x[3]*f,f:x[4]*f});
-  closeLayers(2);render();toast(`${x[0]}: ${it(r0(x[1]*f))} kcal`);
+  closeLayers(2);render();toast(`${x[0]}: ${it(r0(x[1]*f))} kcal`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
 });
 $('#fnew').addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,g=num(f.g.value),k=num(f.k.value),name=f.n.value.trim();if(!name||!(g>0))return;
   addFood(addMeal,{name,g,kcal:k,p:num(f.p.value),c:num(f.c.value),f:num(f.f.value)});
   if(f.save.checked){const s=100/g;CF=[[name,k*s,num(f.p.value)*s,num(f.c.value)*s,num(f.f.value)*s,g,'1 porzione'],...CF.filter(x=>x[0]!==name)];store.set('if-cf',CF)}
-  f.reset();f.g.value=100;f.save.checked=true;closeLayers(1);render();toast(`${name}: ${it(r0(k))} kcal`);
+  f.reset();f.g.value=100;f.save.checked=true;closeLayers(1);render();toast(`${name}: ${it(r0(k))} kcal`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
 });
 
 /* ---------- AI: Gemini ---------- */
@@ -495,7 +547,7 @@ $('#aires').addEventListener('click',e=>{
     const meal=$('#ai-meal').value,tot=aiItems.reduce((s,x)=>s+x.kcal,0);
     aiItems.forEach(x=>addFood(meal,{name:x.name,g:x.g,kcal:x.kcal,p:x.p,c:x.c,f:x.f,src:'ai'}));
     aiItems=[];$('#aires').innerHTML='';$('#aitxt').value='';$('#aist').textContent='';
-    closeLayers(1);render();toast(`Aggiunte ${it(r0(tot))} kcal`);
+    closeLayers(1);render();toast(`Aggiunte ${it(r0(tot))} kcal`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
   }
 });
 
@@ -526,7 +578,7 @@ $('#aok').addEventListener('click',()=>{
   const m=num($('#amin').value);if(!(m>0)){$('#amin').focus();return}
   const a={id:uid(),name:selA[0],icon:selA[5],met:selA[1+selI],int:selI,min:m,watch:num($('#awatch').value)||0};
   day(cur).a.push(a);saveLog();const la=store.get('if-lastact',{});la[selA[0]]={i:selI,m};store.set('if-lastact',la);
-  closeLayers(1);render();toast(`${a.name}: ${it(r0(actKcal(a,weightAt(cur))))} kcal`);
+  closeLayers(1);render();toast(`${a.name}: ${it(r0(actKcal(a,weightAt(cur))))} kcal`);setTimeout(()=>burst($('#addact'),['#3A86FF','#8fb8ff','#D4F03C']),120);
 });
 
 /* ---------- grafici ---------- */
@@ -543,9 +595,9 @@ function bars(id,dates,vals,col,ref,unit,tipFn,stack){
   let g='';
   for(let i=0;i<=4;i++){const y=T+ch-ch*i/4;g+=`<line class="grid" x1="${L}" x2="${W0-R}" y1="${y}" y2="${y}"/><text class="axis" x="${L-5}" y="${y+3.5}" text-anchor="end">${(v=>mx>=2000&&v?it(v/1000,v%1000?1:0)+'k':it(r0(v)))(mx*i/4)}</text>`}
   vals.forEach((v,i)=>{const s2=stack?stack[i]:0,h=ch*v/mx,h2=ch*s2/mx,x=L+i*bw+bw*gap/2,bwi=Math.max(1,bw*(1-gap)),rx=Math.min(4,bwi/2);
-    g+=`<g class="bar" data-i="${i}">${s2?`<rect x="${x}" y="${T+ch-h-h2}" width="${bwi}" height="${h2}" rx="${rx}" fill="#8fb8ff"/>`:''}<rect x="${x}" y="${T+ch-h}" width="${bwi}" height="${Math.max(0,h)}" rx="${rx}" fill="${col}"/></g>`});
+    g+=`<g class="bar" data-i="${i}" style="--i:${i}">${s2?`<rect x="${x}" y="${T+ch-h-h2}" width="${bwi}" height="${h2}" rx="${rx}" fill="#8fb8ff"/>`:''}<rect x="${x}" y="${T+ch-h}" width="${bwi}" height="${Math.max(0,h)}" rx="${rx}" fill="${col}"/></g>`});
   if(ref){const pts=ref.map((v,i)=>v?`${L+i*bw+bw/2},${T+ch-ch*v/mx}`:null);let seg=[],paths=[];pts.forEach(p=>{if(p)seg.push(p);else{if(seg.length)paths.push(seg);seg=[]}});if(seg.length)paths.push(seg);
-    paths.forEach(s=>{g+=s.length>1?`<polyline class="lim" points="${s.join(' ')}" stroke="var(--ink)"/>`:`<circle cx="${s[0].split(',')[0]}" cy="${s[0].split(',')[1]}" r="2" fill="var(--ink)"/>`})}
+    paths.forEach(s=>{g+=s.length>1?`<polyline class="lim fadein" points="${s.join(' ')}" stroke="var(--ink)"/>`:`<circle cx="${s[0].split(',')[0]}" cy="${s[0].split(',')[1]}" r="2" fill="var(--ink)"/>`})}
   const step=Math.ceil(n/6);dates.forEach((d,i)=>{if(i%step===0||i===n-1&&n<=8)g+=`<text class="axis" x="${L+i*bw+bw/2}" y="${H0-6}" text-anchor="middle">${n<=7?pd(d).toLocaleDateString('it-IT',{weekday:'short'}).replace('.',''):shortD(d)}</text>`});
   g+=`<rect x="${L}" y="${T}" width="${cw}" height="${ch}" fill="transparent" data-hit/>`;
   const el=$(id+' .plot');el.innerHTML=SV(W0,H0,g);
@@ -563,8 +615,8 @@ function lineChart(id,series,xs,xe,goalW,todayX){
   if(goalW)g+=`<line class="lim" x1="${L}" x2="${W0-R}" y1="${Y(goalW)}" y2="${Y(goalW)}" stroke="var(--green)"/>`;
   if(todayX!=null&&todayX>xs&&todayX<xe)g+=`<line x1="${X(todayX)}" x2="${X(todayX)}" y1="${T}" y2="${T+ch}" stroke="var(--mute)" stroke-width="1" opacity=".5"/><text class="axis" x="${X(todayX)+3}" y="${T+9}">oggi</text>`;
   series.forEach(s=>{if(!s.pts.length)return;
-    if(s.dots)s.pts.forEach(p=>{g+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.6" fill="${s.col}" opacity=".45"/>`});
-    else g+=`<polyline points="${s.pts.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.col}" stroke-width="${s.w||2.4}" stroke-linejoin="round" stroke-linecap="round"${s.dash?` stroke-dasharray="${s.dash}"`:''}/>`});
+    if(s.dots)s.pts.forEach((p,i)=>{g+=`<circle class="dotin" style="--i:${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="2.6" fill="${s.col}" opacity=".45"/>`});
+    else g+=`<polyline class="${s.dash?'fadein':'draw'}"${s.dash?'':' pathLength="1"'} points="${s.pts.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.col}" stroke-width="${s.w||2.4}" stroke-linejoin="round" stroke-linecap="round"${s.dash?` stroke-dasharray="${s.dash}"`:''}/>`});
   const ticks=5;for(let i=0;i<=ticks;i++){const x=xs+(xe-xs)*i/ticks;g+=`<text class="axis" x="${X(x)}" y="${H0-6}" text-anchor="${i===0?'start':i===ticks?'end':'middle'}">${shortD(addD(today(),Math.round(x)))}</text>`}
   $(id+' .plot').innerHTML=SV(W0,H0,g);
 }
@@ -630,18 +682,34 @@ $('#sh-peso').addEventListener('click',e=>{const b=e.target.closest('[data-w]');
 $('#peso-ok').addEventListener('click',()=>{
   const v=num($('#peso-v').value);if(!(v>=25&&v<=350)){$('#peso-v').focus();return}
   const prev=W[today()];W[today()]=Math.round(v*10)/10;saveW();P.peso=W[today()];saveP();
-  closeLayers(1);render();toast(`Peso salvato: ${it(v,1)} kg`,()=>{if(prev)W[today()]=prev;else delete W[today()];saveW();P.peso=weightAt(today());saveP();render()});
+  closeLayers(1);render();setTimeout(()=>burst($('#addw'),['#9B6BFF','#D4F03C','#2FBF71']),120);toast(`Peso salvato: ${it(v,1)} kg`,()=>{if(prev)W[today()]=prev;else delete W[today()];saveW();P.peso=weightAt(today());saveP();render()});
 });
 
 /* ---------- impostazioni ---------- */
-function openSettings(){fillSettings();openLayer($('#settings'));$('#settings .st-body').scrollTop=0}
+function openSettings(){fillSettings();if(!ready())setFold('prof',true);openLayer($('#settings'));$('#settings .st-body').scrollTop=0;$('#settings .st-head').classList.remove('shadow')}
+/* cartelle apribili */
+function setFold(k,open){
+  const f=$(`.fold[data-fold="${k}"]`);if(!f)return;f.classList.toggle('open',open);
+  f.querySelector('.fold-h').setAttribute('aria-expanded',String(open));f.querySelector('.fold-b').inert=!open;
+}
+$$('.fold').forEach(f=>{f.querySelector('.fold-b').inert=true});
+document.addEventListener('click',e=>{
+  const h=e.target.closest('.fold-h');if(!h)return;const f=h.closest('.fold'),open=!f.classList.contains('open');setFold(f.dataset.fold,open);
+  if(open)setTimeout(()=>{const b=$('#settings .st-body'),r=f.getBoundingClientRect(),br=b.getBoundingClientRect();if(r.bottom>br.bottom-20)b.scrollBy({top:Math.min(r.top-br.top-12,r.bottom-br.bottom+40),behavior:'smooth'})},300);
+});
+$$('.st-body').forEach(b=>b.addEventListener('scroll',e=>{const h=e.target.parentElement.querySelector('.st-head');if(h)h.classList.toggle('shadow',e.target.scrollTop>4)},{passive:true}));
+function foldSums(){
+  $('#fs-prof').textContent=ready()?`${P.sex==='m'?'Uomo':'Donna'} · ${it(num(P.eta))} anni · ${it(weightAt(today()),1)} kg · budget ${it(r0(plan(weightAt(today()),null,typBase(habits(),weightAt(today()))).budget))} kcal`:'Da compilare: serve per tutti i calcoli';
+  $('#fs-notif').textContent=NT.on?`Attiva · ${NT.style==='testo'?'semplice':'due sfere'}`:'Spenta';
+  $('#fs-ai').textContent=getKey()?'Chiave inserita':'Da configurare';
+}
 $('#opengear').addEventListener('click',openSettings);
 document.addEventListener('click',e=>{if(e.target.closest('[data-sclose]'))closeLayers(1)});
 function segSet(sel,v){$$(sel+' button').forEach(b=>b.setAttribute('aria-pressed',String(String(b.dataset.v)===String(v))))}
 function fillSettings(){
   const f=$('#pform');['eta','alt','peso','bf','bmr'].forEach(k=>{f[k].value=P[k]??''});
   $('#gform').target.value=P.target??'';segSet('#psex',P.sex);segSet('#ppal',P.pal);segSet('#pgoal',P.goal);segSet('#prate',P.rate);
-  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();
+  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();renderNotif();renderLists();
 }
 const LIM={eta:[14,100],alt:[120,230],peso:[30,300],bf:[3,60],bmr:[800,4000],target:[35,250]};
 function onField(e){
@@ -659,7 +727,8 @@ $('#prate').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if
 $('#peat').addEventListener('change',e=>{P.eat=e.target.checked;saveP()});
 function fillRes(){
   const g=P.goal;$('#rtarget').hidden=g==='mantenere';$('#rrate').hidden=g==='mantenere'||planOn();
-  $$('#prate button').forEach(b=>{b.firstChild.textContent=b.dataset.v.replace('.',',')+' kg'});
+  $$('#prate button').forEach(b=>{b.firstChild.textContent=b.dataset.v.replace('.',',')+' kg'});renderNPrev();
+  foldSums();
   const el=$('#pres');
   if(!ready()){el.innerHTML='<div class="note">Inserisci sesso, età, altezza, peso e attività: qui vedrai metabolismo, consumo giornaliero e budget.</div>';return}
   const pr=projections(),eta=pr.planSim.eta;
@@ -683,25 +752,143 @@ $('#pkeysave').addEventListener('click',async()=>{
     if(r.ok){const j=await r.json();const n=(j.models||[]).filter(m=>/flash/.test(m.name)).length;msg.textContent=`La chiave funziona ✓ Google risponde${n?` con ${n} modelli Gemini disponibili`:''}.`}
     else msg.textContent=r.status===400||r.status===401||r.status===403?'Google rifiuta questa chiave: controlla di averla copiata tutta, senza spazi.':`Google ha risposto con un errore (codice ${r.status}). Riprova più tardi.`;
   }catch(e){msg.textContent=inApp()?'Non riesco a raggiungere Google: controlla la connessione a internet.':'Chiave salvata. Questa è l\'anteprima: da qui non posso collegarmi a Google per provarla, nell\'app installata sì.'}
+  foldSums();
 });
 /* backup */
-const KEYS=['if-prof','if-log','if-w','if-cf','if-rec','if-lastact','if-range','if-plan'];
-$('#bexp').addEventListener('click',async()=>{
+const KEYS=['if-prof','if-log','if-w','if-cf','if-rec','if-lastact','if-range','if-plan','if-notif'];
+document.addEventListener('click',async e=>{if(!e.target.closest('#bexp'))return;
   const data={app:'InForma',v:1,data:Object.fromEntries(KEYS.map(k=>[k,store.get(k,null)]))};const txt=JSON.stringify(data);
   try{await navigator.clipboard.writeText(txt);toast('Backup copiato: incollalo in una nota o in una chat')}
   catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Backup copiato')}catch(e2){toast('Non sono riuscito a copiare')}ta.remove()}
 });
-$('#bimp').addEventListener('click',()=>{$('#imptxt').value='';openLayer($('#sh-imp'))});
+document.addEventListener('click',e=>{if(e.target.closest('#bimp')){$('#imptxt').value='';openLayer($('#sh-imp'))}});
 $('#impok').addEventListener('click',()=>{
   try{const j=JSON.parse($('#imptxt').value.trim());if(j.app!=='InForma'||!j.data)throw 0;
     KEYS.forEach(k=>{if(j.data[k]!=null)store.set(k,j.data[k])});location.reload();
   }catch(e){toast('Questo testo non è un backup di InForma')}
 });
-let wipeArm=0;
-$('#bwipe').addEventListener('click',e=>{
-  const b=e.currentTarget;
-  if(Date.now()-wipeArm>5000){wipeArm=Date.now();b.querySelector('span').textContent='Tocca di nuovo per confermare: non si può annullare';return}
-  try{localStorage.clear()}catch(err){}location.replace(location.href.split('#')[0]);
+/* ---------- notifica delle calorie di oggi ---------- */
+/* consumate finora = metabolismo e movimento di base fino a quest'ora + passi + allenamenti di oggi */
+function todayStatus(){
+  const t=today(),w=weightAt(t),m=meas(),f=m?m.factor:1,ok=ready();
+  const base=ok?(hasSteps(t)?bmr(w)*PAL_SED:bmr(w)*num(P.pal))*f:0,stepK=ok?stepKcal(t)*f:0,ex=ok?exKcal(t):0;
+  const now=new Date(),frac=(now.getHours()*60+now.getMinutes())/1440;
+  return {date:t,eaten:eaten(t),budget:ok?dayBudget(t):0,base,stepK,ex,steps:steps(t),burned:base*frac+stepK+ex,ready:ok};
+}
+let syncTm=null;
+function syncStatus(){
+  clearTimeout(syncTm);
+  syncTm=setTimeout(()=>{if(!AND||!AND.setStatus)return;const s=todayStatus();try{AND.setStatus(JSON.stringify({...s,on:!!NT.on,style:NT.style}))}catch(e){}},250);
+}
+const saveNT=()=>{store.set('if-notif',NT);syncStatus();renderNotif();foldSums()};
+const notifState=()=>{try{return AND&&AND.notif?AND.notif():'preview'}catch(e){return 'preview'}};
+let wantOn=false;
+function renderNotif(){
+  const st=notifState(),blocked=st==='no';
+  $('#non').checked=!!NT.on&&!blocked;
+  $('#nstate').textContent=blocked?'Le notifiche di InForma sono bloccate nel telefono':NT.on?'Attiva: resta nella tendina e si aggiorna da sola':'Resta nella tendina e si aggiorna da sola';
+  const note=$('#nnote');
+  if(blocked){note.hidden=false;$('#nnote-t').textContent='Per vedere la notifica, consenti le notifiche di InForma nelle impostazioni del telefono.';$('#nnote-b').hidden=false}
+  else if(st==='preview'&&NT.on){note.hidden=false;$('#nnote-t').textContent='Questa è l\'anteprima: la notifica comparirà nella tendina dell\'app installata.';$('#nnote-b').hidden=true}
+  else note.hidden=true;
+  $$('#nstyle [data-ns]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ns===NT.style)));
+  renderNPrev();
+}
+/* anteprima delle due notifiche con i numeri di oggi */
+function renderNPrev(){
+  const s=todayStatus(),E=r0(s.eaten),B=r0(s.burned),T=r0(s.budget),L=T-E;
+  const head='<span class="nh"><i></i>InForma</span>';
+  const line=T>0?(L>=0?`Restano ${it(L)} kcal su ${it(T)}`:`Oltre di ${it(-L)} kcal su ${it(T)}`)+` · consumate ${it(B)}`:`Consumate ${it(B)}`;
+  $('#npv-testo').innerHTML=`${head}<span class="nt" style="display:block">${it(E)} kcal mangiate oggi</span><span class="nx" style="display:block">${line}</span><span class="nb" style="display:block"><i style="width:${T>0?Math.min(100,E/T*100):0}%"></i></span>`;
+  $('#npv-sfere').innerHTML=`${head}<span class="sph"><span style="display:grid;justify-items:center;gap:3px"><b class="g">${it(E)}</b><small>mangiate</small></span><span style="display:grid;justify-items:center;gap:3px"><b class="u">${it(B)}</b><small>consumate</small></span></span>`;
+}
+$('#non').addEventListener('change',e=>{
+  const on=e.target.checked;
+  if(!on){NT.on=false;saveNT();return}
+  const st=notifState();
+  if(st==='ok'||st==='preview'){NT.on=true;saveNT();if(AND)setTimeout(()=>burst($('#non').parentElement,['#2FBF71','#D4F03C','#3A86FF']),50);return}
+  if(st==='ask'){wantOn=true;e.target.checked=false;try{AND.askNotif()}catch(err){}return}
+  e.target.checked=false;renderNotif();
+});
+window.ifNotif=st=>{if(wantOn&&st==='ok'){NT.on=true;saveNT()}wantOn=false;renderNotif()};
+$('#nnote-b').addEventListener('click',()=>{try{AND.openNotifSettings()}catch(e){}});
+$('#nstyle').addEventListener('click',e=>{const b=e.target.closest('[data-ns]');if(!b)return;NT.style=b.dataset.ns;saveNT()});
+$('#ntest').addEventListener('click',()=>{
+  if(!AND){toast('Nell\'app installata la vedi subito nella tendina');return}
+  const st=notifState();
+  if(st==='ask'){wantOn=true;try{AND.askNotif()}catch(e){}return}
+  if(st==='no'){renderNotif();toast('Prima consenti le notifiche di InForma');return}
+  syncStatus();setTimeout(()=>{try{AND.testNotify()}catch(e){}},320);toast('Guarda nella tendina delle notifiche');
+});
+
+/* ---------- elenchi delle impostazioni: dati, aiuto, note legali ---------- */
+const CHEV='<svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const RIC={
+  faq:'<path fill-rule="evenodd" d="M12 2.6a9.4 9.4 0 1 1 0 18.8 9.4 9.4 0 0 1 0-18.8Zm-.1 4.2c-1.9 0-3.3 1.1-3.5 2.9h2.2c.1-.7.6-1.1 1.3-1.1.8 0 1.3.5 1.3 1.1 0 .6-.3.9-1.1 1.4-.9.6-1.3 1.2-1.3 2.4v.5h2.1v-.4c0-.6.2-.9 1-1.4.9-.6 1.6-1.3 1.6-2.6 0-1.7-1.4-2.8-3.6-2.8Zm-.2 8.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"/>',
+  calc:'<path fill-rule="evenodd" d="M6 2.5h12A1.5 1.5 0 0 1 19.5 4v16a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5ZM7.5 5v4h9V5Zm0 6.5v2h2v-2Zm3.5 0v2h2v-2Zm3.5 0v2h2v-2Zm-7 3.5v2h2v-2Zm3.5 0v2h2v-2Zm3.5 0v2h2v-2Z"/>',
+  contatti:'<path fill-rule="evenodd" d="M3 5.5h18v13H3Zm2.3 2.2V16h13.4V7.7L12 12.4Zm1.6-.1L12 11.1l5.1-3.5Z"/>',
+  terms:'<path fill-rule="evenodd" d="M6 2.5h8.5L19 7v14.5H6Zm2.5 7v1.8h8V9.5Zm0 3.6v1.8h8v-1.8Zm0 3.6v1.8h5.5v-1.8Z"/>',
+  privacy:'<path fill-rule="evenodd" d="M7.6 10V7.6a4.4 4.4 0 0 1 8.8 0V10H18v11H6V10Zm2.3 0h4.2V7.6a2.1 2.1 0 0 0-4.2 0Zm2.1 3.4a1.5 1.5 0 0 0-.9 2.7v1.7h1.8v-1.7a1.5 1.5 0 0 0-.9-2.7Z"/>',
+  ai:'<path d="M11 2.5 13.2 9l6.3 2.2-6.3 2.2L11 20l-2.2-6.6L2.5 11.2 8.8 9Z"/><path d="M18.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/>',
+  salute:'<path d="M9.4 3h5.2v6.4H21v5.2h-6.4V21H9.4v-6.4H3V9.4h6.4Z"/>',
+  perms:'<path fill-rule="evenodd" d="M12 2.4 20 5.5v6c0 5-3.4 8.7-8 10.1-4.6-1.4-8-5.1-8-10.1v-6Zm3.6 6.4-4.5 4.6-2.3-2.3-1.4 1.4 3.7 3.7 5.9-6Z"/>',
+  lic:'<path d="M4 4.5h6a2.6 2.6 0 0 1 2 1 2.6 2.6 0 0 1 2-1h6v14h-6a2.4 2.4 0 0 0-2 1 2.4 2.4 0 0 0-2-1H4Z"/>',
+  wipe:'<path d="M9 2.8h6l1 1.7h4.2v2.6H3.8V4.5H8Zm-3.6 5.7h13.2l-1 13H6.4Z"/>',
+  copy:'<path d="M8 2.5h11.5V17H8Z" opacity=".55"/><path d="M4.5 6.5H16V21H4.5Z"/>',
+  paste:'<path fill-rule="evenodd" d="M8.5 3h7v2H19v16.5H5V5h3.5Zm1.5 1.5v2h4v-2Zm-2 7h8V13H8Zm0 3.5h8v1.5H8Z"/>',
+  view:'<path fill-rule="evenodd" d="M12 5c5 0 8.6 4.2 9.6 7-1 2.8-4.6 7-9.6 7S3.4 14.8 2.4 12C3.4 9.2 7 5 12 5Zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/>',
+  up:'<path d="M12 3 6 9.2h4V16h4V9.2h4Z"/><path d="M4 18h16v3H4Z"/>',
+  del:'<path d="M9 2.8h6l1 1.7h4.2v2.6H3.8V4.5H8Zm-3.6 5.7h13.2l-1 13H6.4Z"/>'
+};
+const row=(ic,c,g,t,sub,attr,danger)=>`<button type="button" class="st-row st-link${danger?' danger':''}" ${attr}><span class="st-ic" style="--c:${c};--g:${g}" aria-hidden="true"><svg viewBox="0 0 24 24">${RIC[ic]}</svg></span><span class="st-txt"><b>${t}</b><span>${sub}</span></span>${CHEV}</button>`;
+function renderLists(){
+  $('#datagroup').innerHTML=row('copy','var(--blue)','#fff','Copia un backup','Tutti i dati come testo, da incollare dove vuoi','id="bexp"')
+    +row('paste','var(--green)','#06210f','Ripristina un backup','Incolla il testo di un backup','id="bimp"')
+    +row('wipe','var(--red)','#fff','Elimina tutti i miei dati','Cancella tutto da questo telefono','data-doc="wipe"',true);
+  $('#helpgroup').innerHTML=row('faq','var(--lime)','#141a00','Domande frequenti','Le risposte ai dubbi più comuni','data-doc="faq"')
+    +row('calc','var(--green)','#06210f','Come calcolo i tuoi numeri','Metabolismo, passi, allenamenti e proiezioni','data-doc="calc"')
+    +row('contatti','#3a8f6b','#fff','Contatti','Domande, segnalazioni, richieste sui dati','data-doc="contatti"');
+  $('#legalgroup').innerHTML=row('terms','#5b6b8a','#fff','Termini e condizioni','Le regole d\'uso dell\'app','data-doc="terms"')
+    +row('privacy','var(--blue)','#fff','Informativa sulla privacy','Quali dati usiamo e perché (GDPR)','data-doc="privacy"')
+    +row('ai','var(--violet)','#fff','Intelligenza artificiale','Come e dove usiamo l\'AI','data-doc="ai"')
+    +row('salute','var(--red)','#fff','Salute e sicurezza','Avvertenze importanti','data-doc="salute"')
+    +row('perms','#8a8580','#fff','Permessi dell\'app','A cosa servono','data-doc="perms"')
+    +row('lic','#8a8580','#fff','Licenze e crediti','Caratteri, librerie, dati e marchi','data-doc="lic"')
+    +row('wipe','var(--red)','#fff','Elimina tutti i miei dati','Cancella tutto da questo telefono','data-doc="wipe"',true);
+}
+
+/* ---------- documenti ---------- */
+function docHTML(x){
+  const d=window.IFDEV||{};
+  return String(x).split('{{NOME}}').join(d.nome?esc(d.nome):'<span class="phd">[nome dello sviluppatore]</span>')
+    .split('{{EMAIL}}').join(d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:'<span class="phd">[email di contatto]</span>')
+    .split('{{CITTA}}').join(d.citta?', '+esc(d.citta):'').split('{{DATA}}').join(esc(window.IFDOCS_DATE||''));
+}
+function openDoc(k){
+  const D=(window.IFDOCS||{})[k];if(!D)return;
+  $('#doc-t').textContent=D.t;
+  $('#docin').innerHTML=D.items?(D.search?'<input type="search" class="faq-q" id="faqq" placeholder="Cerca una domanda" aria-label="Cerca tra le domande">':'')
+    +`<div class="faqs">${D.items.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><div>${docHTML(a)}</div></details>`).join('')}</div><p class="faq-none" id="faqnone" hidden>Nessuna domanda trovata. Scrivici dai Contatti.</p>`
+    :docHTML(D.html);
+  $('#docbody').scrollTop=0;$('#doc .st-head').classList.remove('shadow');
+  if(!layers.includes($('#doc')))openLayer($('#doc'));
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-doc]');if(b){e.preventDefault();openDoc(b.dataset.doc)}});
+$('#docin').addEventListener('input',e=>{
+  if(e.target.id!=='faqq')return;const q=norm(e.target.value);let n=0;
+  $$('#docin .faq').forEach(d=>{const ok=!q||norm(d.textContent).includes(q);d.hidden=!ok;if(ok)n++;if(q&&ok&&norm(d.querySelector('summary').textContent).includes(q))d.open=true});
+  $('#faqnone').hidden=n>0;
+});
+let wipeTm=null;
+$('#docin').addEventListener('click',e=>{
+  const b=e.target.closest('#wipebtn');if(!b)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tocca di nuovo per confermare';$('#wipehint').textContent='Attenzione: non si può annullare.';
+    clearTimeout(wipeTm);wipeTm=setTimeout(()=>{b.classList.remove('arm');b.textContent='Elimina tutti i miei dati';$('#wipehint').textContent=''},5000);return}
+  clearTimeout(wipeTm);b.disabled=true;
+  try{localStorage.clear()}catch(err){}
+  try{if(AND&&AND.wipe)AND.wipe()}catch(err){}
+  $('#wipehint').textContent='Dati eliminati. Riavvio l\'app…';
+  setTimeout(()=>{location.replace(location.href.split('#')[0])},900);
 });
 
 /* ---------- piano del nutrizionista ---------- */
@@ -718,9 +905,9 @@ function renderPlanBox(){
   const pd0=planDay(),nOpt=PLAN.meals.reduce((s,m)=>s+m.opts.length,0);
   el.innerHTML=`<div class="res"><div><span>Calorie del piano</span><b>${it(r0(planKcal()))}</b><small>kcal al giorno${num(PLAN.kd)>0?' · indicate dal nutrizionista':' · calcolate'}</small></div><div><span>Pasti</span><b>${PLAN.meals.length}</b><small>${nOpt} opzioni in tutto</small></div><div class="wide"><span>Macronutrienti del piano al giorno</span><b>${r0(pd0.p)} g · ${r0(pd0.c)} g · ${r0(pd0.f)} g</b><small>proteine · carboidrati · grassi</small></div></div>
     <div class="frow"><span>Usa le calorie del piano come budget <small>al posto di quelle calcolate dall'app</small></span><label class="sw"><input type="checkbox" id="puseplan"${P.useplan!==false?' checked':''}><span></span></label></div>
-    <button type="button" class="st-row" data-plan-view><b>Vedi il piano</b><span>Tutti i pasti, le opzioni e le alternative</span></button>
-    <button type="button" class="st-row" data-plan-imp><b>Carica un piano nuovo</b><span>Sostituisce quello attuale</span></button>
-    <button type="button" class="st-row danger" id="plandel"><b>Togli il piano</b><span>Il diario resta com'è</span></button>`;
+    ${row('view','var(--violet)','#fff','Vedi il piano','Tutti i pasti, le opzioni e le alternative','data-plan-view')}
+    ${row('up','var(--green)','#06210f','Carica un piano nuovo','Sostituisce quello attuale','data-plan-imp')}
+    ${row('del','var(--red)','#fff','Togli il piano','Il diario resta com\'è','id="plandel"',true)}`;
 }
 document.addEventListener('change',e=>{if(e.target.id==='puseplan'){P.useplan=e.target.checked;saveP();fillRes()}});
 document.addEventListener('click',e=>{
@@ -832,15 +1019,17 @@ $('#planview').addEventListener('click',e=>{
     const [mi,oi]=l.dataset.planLog.split('-').map(Number),m=PLAN.meals[mi],o=m.opts[oi];
     const meal=planOnly||m.slot,d=day(cur),added=o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return addFood(meal,{name:s.n,g:s.g,kcal:s.kcal,p:s.p,c:s.c,f:s.f,src:'plan'})});
     const kc=added.reduce((s,x)=>s+num(x.kcal),0);
-    closeLayers(1);render();
+    closeLayers(1);render();setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
     toast(`${m.opts.length>1?o.name:m.name}: ${it(r0(kc))} kcal nel diario`,()=>{d.f=d.f.filter(x=>!added.includes(x));saveLog();render()});
   }
 });
 
 /* ---------- avvio ---------- */
 $('#ver').textContent='InForma · versione '+APPV;
-window.ccResume=()=>{if(cur>today())cur=today();render()};
+window.ccResume=()=>{if(cur>today())cur=today();render();syncStatus();if(layers.includes($('#settings')))renderNotif()};
 route();
 if(!ready())setTimeout(()=>{if(!ready()&&!layers.length)openSettings()},1500);
-setTimeout(()=>{const s=$('#splash');if(s)s.remove()},1700);
+setTimeout(()=>{const s=$('#splash');if(s)s.remove()},2050);
+if(reduced()){const s=$('#splash');if(s)s.remove()}
+syncStatus();
 }
