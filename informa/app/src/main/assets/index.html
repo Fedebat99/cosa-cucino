@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>InForma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="splash" id="splash" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="sb" cx="30" cy="84" r="18" fill="#2FBF71"/><circle class="sb" style="animation-delay:.1s" cx="60" cy="62" r="18" fill="#3A86FF"/><circle class="sb" style="animation-delay:.2s" cx="90" cy="36" r="18" fill="#9B6BFF"/></svg></div>
+
+<header class="top">
+  <button type="button" class="gear" id="opengear" aria-label="Impostazioni e scheda tecnica"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="gt" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.3 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9L13.7 22h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7c-.1-.6-.1-1.3 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/></svg></button>
+  <div class="wrap">
+    <div class="brandrow">
+      <svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><circle class="lc" cx="30" cy="84" r="18" fill="#2FBF71"/><circle class="lc l2" cx="60" cy="62" r="18" fill="#3A86FF"/><circle class="lc l3" cx="90" cy="36" r="18" fill="#9B6BFF"/></svg>
+      <h1 class="brand">InForma</h1>
+    </div>
+    <p class="hsub" id="hsub"></p>
+    <nav class="tabs" aria-label="Sezioni">
+      <a href="#dieta" data-t="dieta"><i></i>Dieta</a>
+      <a href="#allenamenti" data-t="allenamenti"><i></i>Allenamenti</a>
+      <a href="#grafici" data-t="grafici"><i></i>Grafici</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- DIETA -->
+  <section id="v-dieta" class="band" hidden>
+    <div class="daybar" data-day>
+      <button type="button" class="dnav" data-d="-1" aria-label="Giorno precedente">‹</button>
+      <button type="button" class="dlabel" data-d="0"><b></b><span></span></button>
+      <button type="button" class="dnav" data-d="1" aria-label="Giorno successivo">›</button>
+    </div>
+    <div class="setup" id="setup-d" hidden></div>
+    <div class="board sum" id="dsum"></div>
+    <div id="meals"></div>
+  </section>
+
+  <!-- ALLENAMENTI -->
+  <section id="v-allenamenti" class="band" hidden>
+    <div class="daybar" data-day>
+      <button type="button" class="dnav" data-d="-1" aria-label="Giorno precedente">‹</button>
+      <button type="button" class="dlabel" data-d="0"><b></b><span></span></button>
+      <button type="button" class="dnav" data-d="1" aria-label="Giorno successivo">›</button>
+    </div>
+    <div class="setup" id="setup-a" hidden></div>
+    <div class="board sum" id="asum"></div>
+    <div class="list" id="alist"></div>
+    <button type="button" class="btn-main blue" id="addact">+ Aggiungi allenamento</button>
+  </section>
+
+  <!-- GRAFICI -->
+  <section id="v-grafici" class="band" hidden>
+    <div class="seg" id="range" role="group" aria-label="Periodo">
+      <button type="button" data-r="7" aria-pressed="false">7 giorni</button>
+      <button type="button" data-r="30" aria-pressed="false">30 giorni</button>
+      <button type="button" data-r="90" aria-pressed="false">90 giorni</button>
+    </div>
+    <div class="setup" id="setup-g" hidden></div>
+    <article class="board chart" id="c1"></article>
+    <article class="board chart" id="c2"></article>
+    <article class="board chart" id="c3"></article>
+  </section>
+</main>
+<footer class="wrap foot">InForma calcola stime basate su formule scientifiche: non sostituisce il parere di un medico o di un nutrizionista.</footer>
+
+<!-- aggiungi alimento -->
+<div class="sheet" id="sh-food" hidden>
+  <div class="sbox tall" role="dialog" aria-modal="true" aria-labelledby="food-t">
+    <div class="shead"><h3 id="food-t">Aggiungi</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <div class="seg" id="fmode" role="tablist">
+      <button type="button" data-m="cerca" aria-pressed="true">Cerca</button>
+      <button type="button" data-m="ai" aria-pressed="false">Con l'AI</button>
+      <button type="button" data-m="nuovo" aria-pressed="false">A mano</button>
+    </div>
+    <div data-pane="cerca">
+      <input type="search" id="fq" placeholder="Cerca un alimento, es. yogurt" autocomplete="off" aria-label="Cerca un alimento">
+      <div class="flist" id="flist"></div>
+    </div>
+    <div data-pane="ai" hidden>
+      <p class="hint">Scrivi cosa hai mangiato, con le quantità se le sai. Gemini stima calorie e macronutrienti: poi puoi correggere tutto.</p>
+      <textarea id="aitxt" rows="4" placeholder="es. un piatto di pasta al ragù, un'insalata con un filo d'olio e una mela"></textarea>
+      <button type="button" class="btn-main" id="aigo">Stima con l'AI</button>
+      <p class="status" id="aist"></p>
+      <div id="aires"></div>
+    </div>
+    <div data-pane="nuovo" hidden>
+      <form id="fnew" class="fgrid" autocomplete="off">
+        <label class="full">Nome<input type="text" name="n" required placeholder="es. piadina della nonna"></label>
+        <label>Quantità mangiata (g)<input type="number" name="g" inputmode="decimal" min="1" step="any" required value="100"></label>
+        <label>Calorie (kcal)<input type="number" name="k" inputmode="decimal" min="0" step="any" required></label>
+        <label>Proteine (g)<input type="number" name="p" inputmode="decimal" min="0" step="any" value="0"></label>
+        <label>Carboidrati (g)<input type="number" name="c" inputmode="decimal" min="0" step="any" value="0"></label>
+        <label>Grassi (g)<input type="number" name="f" inputmode="decimal" min="0" step="any" value="0"></label>
+        <label class="full chk"><input type="checkbox" name="save" checked> Ricordalo tra i miei alimenti</label>
+        <button type="submit" class="btn-main full">Aggiungi</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- quantità -->
+<div class="sheet" id="sh-qty" hidden>
+  <div class="sbox" role="dialog" aria-modal="true" aria-labelledby="qty-t">
+    <div class="shead"><h3 id="qty-t"></h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <p class="hint" id="qty-per"></p>
+    <div class="qrow">
+      <button type="button" class="qb" data-q="-10" aria-label="Meno 10 grammi">−</button>
+      <label class="qin"><input type="number" id="qty-g" inputmode="decimal" min="1" step="any" aria-label="Grammi"><span>g</span></label>
+      <button type="button" class="qb" data-q="10" aria-label="Più 10 grammi">+</button>
+    </div>
+    <div class="chips" id="qty-por"></div>
+    <div class="qtot" id="qty-tot"></div>
+    <label class="mealsel">Pasto<select id="qty-meal"></select></label>
+    <button type="button" class="btn-main" id="qty-ok">Aggiungi</button>
+  </div>
+</div>
+
+<!-- allenamento -->
+<div class="sheet" id="sh-act" hidden>
+  <div class="sbox tall" role="dialog" aria-modal="true" aria-labelledby="act-t">
+    <div class="shead"><h3 id="act-t">Allenamento</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <div class="agrid" id="agrid"></div>
+    <div id="aform" hidden>
+      <p class="aname" id="aname"></p>
+      <label class="lbl">Durata</label>
+      <div class="qrow">
+        <button type="button" class="qb" data-m="-5" aria-label="Meno 5 minuti">−</button>
+        <label class="qin"><input type="number" id="amin" inputmode="numeric" min="1" step="1" value="30" aria-label="Minuti"><span>min</span></label>
+        <button type="button" class="qb" data-m="5" aria-label="Più 5 minuti">+</button>
+      </div>
+      <label class="lbl">Intensità</label>
+      <div class="seg" id="aint" role="group" aria-label="Intensità">
+        <button type="button" data-i="0" aria-pressed="false">Bassa</button>
+        <button type="button" data-i="1" aria-pressed="true">Media</button>
+        <button type="button" data-i="2" aria-pressed="false">Alta</button>
+      </div>
+      <p class="hint" id="aintd"></p>
+      <label class="lbl" for="awatch">Calorie dallo smartwatch (facoltativo)</label>
+      <input type="number" id="awatch" inputmode="numeric" min="0" step="1" placeholder="calorie attive, se le conosci">
+      <div class="qtot" id="atot"></div>
+      <div class="sacts"><button type="button" class="btn-ghost" id="aback">Indietro</button><button type="button" class="btn-main blue" id="aok">Salva</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- peso -->
+<div class="sheet" id="sh-peso" hidden>
+  <div class="sbox" role="dialog" aria-modal="true" aria-labelledby="peso-t">
+    <div class="shead"><h3 id="peso-t">Il peso di oggi</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <p class="hint">Per un dato preciso pesati al mattino, dopo il bagno e prima di colazione. Le oscillazioni di un giorno sono soprattutto acqua: conta la tendenza.</p>
+    <div class="qrow">
+      <button type="button" class="qb" data-w="-0.1" aria-label="Meno 100 grammi">−</button>
+      <label class="qin"><input type="number" id="peso-v" inputmode="decimal" min="25" max="350" step="0.1" aria-label="Peso in chili"><span>kg</span></label>
+      <button type="button" class="qb" data-w="0.1" aria-label="Più 100 grammi">+</button>
+    </div>
+    <button type="button" class="btn-main violet" id="peso-ok">Salva</button>
+  </div>
+</div>
+
+<!-- ripristino backup -->
+<div class="sheet" id="sh-imp" hidden>
+  <div class="sbox" role="dialog" aria-modal="true" aria-labelledby="imp-t">
+    <div class="shead"><h3 id="imp-t">Ripristina un backup</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <p class="hint">Incolla qui il testo del backup. I dati attuali di questo telefono verranno sostituiti.</p>
+    <textarea id="imptxt" rows="6" placeholder="Incolla il backup"></textarea>
+    <button type="button" class="btn-main" id="impok">Ripristina</button>
+  </div>
+</div>
+
+<!-- consenso AI -->
+<div class="sheet" id="aiok" hidden>
+  <div class="sbox" role="dialog" aria-modal="true" aria-labelledby="aiok-t">
+    <h3 id="aiok-t">Prima di usare l'AI</h3>
+    <ul class="blist">
+      <li>Il testo che scrivi viene inviato a Google Gemini per stimare calorie e macronutrienti.</li>
+      <li>Le stime dell'AI possono essere sbagliate: controllale prima di salvarle.</li>
+      <li>Il resto dei tuoi dati (profilo, peso, diario) resta solo su questo telefono.</li>
+    </ul>
+    <div class="sacts"><button type="button" class="btn-ghost" id="aiokno">Non ora</button><button type="button" class="btn-main" id="aiokyes">Ho capito, continua</button></div>
+  </div>
+</div>
+
+<!-- impostazioni -->
+<div class="settings" id="settings" hidden>
+  <div class="st-panel">
+    <div class="st-head"><div class="st-wrap"><h2>Impostazioni</h2><button type="button" class="st-close" data-sclose aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div></div>
+    <div class="st-body"><div class="st-wrap">
+      <h3 class="st-label">La tua scheda tecnica</h3>
+      <form class="st-group form" id="pform" autocomplete="off">
+        <div class="frow"><span>Sesso biologico</span><div class="seg sm" id="psex" role="group" aria-label="Sesso biologico"><button type="button" data-v="f">Donna</button><button type="button" data-v="m">Uomo</button></div></div>
+        <label class="frow"><span>Età</span><span class="fin"><input type="number" name="eta" inputmode="numeric" min="14" max="100" step="1"><em>anni</em></span></label>
+        <label class="frow"><span>Altezza</span><span class="fin"><input type="number" name="alt" inputmode="numeric" min="120" max="230" step="1"><em>cm</em></span></label>
+        <label class="frow"><span>Peso attuale</span><span class="fin"><input type="number" name="peso" inputmode="decimal" min="30" max="300" step="0.1"><em>kg</em></span></label>
+        <label class="frow"><span>Massa grassa <small>facoltativo, da bilancia impedenziometrica o plicometria</small></span><span class="fin"><input type="number" name="bf" inputmode="decimal" min="3" max="60" step="0.1" placeholder="–"><em>%</em></span></label>
+        <label class="frow"><span>Metabolismo basale misurato <small>facoltativo: solo se l'hai misurato (calorimetria). Altrimenti lo calcolo io</small></span><span class="fin"><input type="number" name="bmr" inputmode="numeric" min="800" max="4000" step="1" placeholder="–"><em>kcal</em></span></label>
+        <div class="frow col"><span>Attività nella giornata, <b>senza contare gli allenamenti</b> <small>gli allenamenti li segni a parte, così non vengono contati due volte</small></span>
+          <div class="opts" id="ppal">
+            <button type="button" data-v="1.2"><b>Sedentaria</b><span>Lavoro alla scrivania, ti muovi poco</span></button>
+            <button type="button" data-v="1.375"><b>Leggera</b><span>Stai spesso in piedi o cammini un po' (5-7.000 passi)</span></button>
+            <button type="button" data-v="1.55"><b>Attiva</b><span>Lavoro in movimento, oltre 10.000 passi</span></button>
+            <button type="button" data-v="1.725"><b>Molto attiva</b><span>Lavoro fisico pesante</span></button>
+          </div>
+        </div>
+      </form>
+
+      <h3 class="st-label">Obiettivo</h3>
+      <form class="st-group form" id="gform" autocomplete="off">
+        <div class="frow"><span>Vuoi</span><div class="seg sm" id="pgoal" role="group" aria-label="Obiettivo"><button type="button" data-v="perdere">Dimagrire</button><button type="button" data-v="mantenere">Mantenere</button><button type="button" data-v="aumentare">Aumentare</button></div></div>
+        <label class="frow" id="rtarget"><span>Peso obiettivo</span><span class="fin"><input type="number" name="target" inputmode="decimal" min="35" max="250" step="0.1"><em>kg</em></span></label>
+        <div class="frow col" id="rrate"><span>Ritmo</span>
+          <div class="seg" id="prate" role="group" aria-label="Ritmo settimanale">
+            <button type="button" data-v="0.25">0,25 kg<small>a settimana</small></button>
+            <button type="button" data-v="0.5">0,5 kg<small>consigliato</small></button>
+            <button type="button" data-v="0.75">0,75 kg<small>a settimana</small></button>
+            <button type="button" data-v="1">1 kg<small>impegnativo</small></button>
+          </div>
+        </div>
+        <div class="frow"><span>Somma al budget le calorie degli allenamenti <small>se lo attivi, quando ti alleni puoi mangiare di più</small></span><label class="sw"><input type="checkbox" id="peat"><span></span></label></div>
+      </form>
+
+      <h3 class="st-label">I tuoi numeri</h3>
+      <div class="st-group" id="pres"></div>
+
+      <h3 class="st-label">Intelligenza artificiale</h3>
+      <div class="st-group form">
+        <div class="frow col"><span>Chiave Gemini <small>serve solo per «Con l'AI». Se l'hai già in Cosa cucino, usa la stessa. La crei gratis su aistudio.google.com → Get API key.</small></span>
+          <div class="krow"><input type="password" id="pkey" placeholder="Incolla la chiave" autocomplete="off"><button type="button" class="btn-ghost" id="pkeysave">Salva</button></div>
+          <p class="hint" id="pkeymsg"></p>
+        </div>
+      </div>
+
+      <h3 class="st-label">I tuoi dati</h3>
+      <div class="st-group">
+        <button type="button" class="st-row" id="bexp"><b>Copia un backup</b><span>Tutti i dati come testo, da incollare dove vuoi</span></button>
+        <button type="button" class="st-row" id="bimp"><b>Ripristina un backup</b><span>Incolla il testo di un backup</span></button>
+        <button type="button" class="st-row danger" id="bwipe"><b>Elimina tutti i miei dati</b><span>Cancella tutto da questo telefono</span></button>
+      </div>
+
+      <h3 class="st-label">Informazioni</h3>
+      <div class="st-group info">
+        <details><summary>Come calcolo i tuoi numeri</summary><div>
+          <p><b>Metabolismo basale</b>: se lo hai misurato uso il tuo valore; se conosci la massa grassa uso la formula di Katch-McArdle (370 + 21,6 × massa magra); altrimenti la formula di Mifflin-St Jeor, la più accurata tra quelle che usano solo peso, altezza, età e sesso.</p>
+          <p><b>Consumo giornaliero</b>: metabolismo basale × livello di attività. Gli allenamenti si aggiungono a parte: calorie = (MET − 1) × peso × ore, cioè solo quelle in più rispetto allo stare fermi. I MET vengono dal Compendium of Physical Activities.</p>
+          <p><b>Proiezione</b>: 1 kg di grasso corporeo vale circa 7.700 kcal. Simulo giorno per giorno il tuo peso ricalcolando il metabolismo mentre dimagrisci. Quando hai almeno 3 settimane di diario e di pesate, confronto quanto hai mangiato con come è cambiato il peso e misuro il tuo consumo reale: da lì le stime diventano molto più precise.</p>
+        </div></details>
+        <details><summary>Salute e sicurezza</summary><div>
+          <p>InForma non è un dispositivo medico e non fa diagnosi. Prima di iniziare una dieta, soprattutto se hai patologie, sei in gravidanza o allattamento, o hai meno di 18 anni, parlane con il medico o con un nutrizionista.</p>
+          <p>Per sicurezza il budget giornaliero non scende mai sotto il tuo metabolismo basale, e l'app non propone obiettivi di peso sotto la soglia di normopeso (IMC 18,5).</p>
+          <p>Se il rapporto con il cibo ti crea ansia o senso di colpa, puoi parlarne con il tuo medico o chiamare il numero verde SOS Disturbi Alimentari 800 180 969.</p>
+        </div></details>
+        <details><summary>Privacy</summary><div>
+          <p>Profilo, peso, diario alimentare e allenamenti restano salvati solo su questo telefono. Non abbiamo server e non raccogliamo dati.</p>
+          <p>Solo quando usi «Con l'AI», il testo che scrivi viene inviato a Google Gemini con la tua chiave, secondo i termini di Google. Non inviamo nome, peso o altri dati del profilo.</p>
+          <p>Puoi cancellare tutto in qualsiasi momento con «Elimina tutti i miei dati».</p>
+        </div></details>
+      </div>
+      <p class="st-foot" id="ver">InForma</p>
+    </div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"><span id="toastmsg"></span><button type="button" id="undo" hidden>Annulla</button></div>
+<script src="foods.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
