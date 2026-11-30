@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="splash" id="splash" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="sb" cx="60" cy="34.5" r="20" fill="#9B6BFF"/><circle class="sb" style="animation-delay:.1s" cx="82.5" cy="73.5" r="20" fill="#3A86FF"/><circle class="sb" style="animation-delay:.2s" cx="37.5" cy="73.5" r="20" fill="#2FBF71"/></svg></div>
+<div class="splash" id="splash" aria-hidden="true"><svg viewBox="0 0 200 200"><g class="tri"><circle class="sb" cx="100" cy="66.2" r="26" fill="#9B6BFF"/><circle class="sb" style="animation-delay:.1s" cx="129.25" cy="116.9" r="26" fill="#3A86FF"/><circle class="sb" style="animation-delay:.2s" cx="70.75" cy="116.9" r="26" fill="#2FBF71"/></g><circle class="ss" style="animation-delay:.34s" cx="38" cy="58" r="6" fill="#2FBF71"/><circle class="ss" style="animation-delay:.38s" cx="160" cy="44" r="5" fill="#9B6BFF"/><circle class="ss" style="animation-delay:.42s" cx="172" cy="150" r="7" fill="#3A86FF"/><circle class="ss" style="animation-delay:.46s" cx="30" cy="148" r="5" fill="#D4F03C"/><circle class="ss" style="animation-delay:.5s" cx="100" cy="178" r="4" fill="#fff"/><circle class="ss" style="animation-delay:.54s" cx="128" cy="24" r="4" fill="#fff"/><circle class="ss" style="animation-delay:.58s" cx="62" cy="22" r="5" fill="#3A86FF"/><circle class="ss" style="animation-delay:.62s" cx="182" cy="96" r="4" fill="#2FBF71"/><circle class="ss" style="animation-delay:.66s" cx="16" cy="102" r="5" fill="#9B6BFF"/><circle class="ss" style="animation-delay:.7s" cx="146" cy="186" r="5" fill="#D4F03C"/></svg></div>
+<div class="trans" id="trans" aria-hidden="true"><div class="tin"><div class="tart"></div><div class="tname"></div></div></div>
 
 <header class="top">
   <button type="button" class="gear" id="opengear" aria-label="Impostazioni e scheda tecnica"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="gt" fill-rule="evenodd" d="M10.52 4.55 L10.56 1.90 L13.44 1.90 L13.48 4.55 L16.22 5.68 L18.12 3.84 L20.16 5.88 L18.32 7.78 L19.45 10.52 L22.10 10.56 L22.10 13.44 L19.45 13.48 L18.32 16.22 L20.16 18.12 L18.12 20.16 L16.22 18.32 L13.48 19.45 L13.44 22.10 L10.56 22.10 L10.52 19.45 L7.78 18.32 L5.88 20.16 L3.84 18.12 L5.68 16.22 L4.55 13.48 L1.90 13.44 L1.90 10.56 L4.55 10.52 L5.68 7.78 L3.84 5.88 L5.88 3.84 L7.78 5.68ZM8.70 12a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0Z"/></svg></button>
@@ -30,6 +31,7 @@
 <main class="wrap">
   <!-- DIETA -->
   <section id="v-dieta" class="band" hidden>
+    <div class="head"><div class="art" data-art="dieta"></div><div><h2>Dieta</h2><p>Il tuo diario di ogni giorno</p></div></div>
     <div class="daybar" data-day>
       <button type="button" class="dnav" data-d="-1" aria-label="Giorno precedente">‹</button>
       <button type="button" class="dlabel" data-d="0"><b></b><span></span></button>
@@ -42,6 +44,7 @@
 
   <!-- ALLENAMENTI -->
   <section id="v-allenamenti" class="band" hidden>
+    <div class="head"><div class="art" data-art="allenamenti"></div><div><h2>Allenamenti</h2><p>Passi, sport e movimento</p></div></div>
     <div class="daybar" data-day>
       <button type="button" class="dnav" data-d="-1" aria-label="Giorno precedente">‹</button>
       <button type="button" class="dlabel" data-d="0"><b></b><span></span></button>
@@ -56,6 +59,7 @@
 
   <!-- GRAFICI -->
   <section id="v-grafici" class="band" hidden>
+    <div class="head"><div class="art" data-art="grafici"></div><div><h2>Grafici</h2><p>Come stai andando</p></div></div>
     <div class="seg" id="range" role="group" aria-label="Periodo">
       <button type="button" data-r="7" aria-pressed="false">7 giorni</button>
       <button type="button" data-r="30" aria-pressed="false">30 giorni</button>
@@ -205,6 +209,7 @@
       <li>Le stime dell'AI possono essere sbagliate: controllale prima di salvarle.</li>
       <li>Il resto dei tuoi dati (profilo, peso, diario) resta solo su questo telefono.</li>
     </ul>
+    <p class="hint">Continuando confermi di avere almeno 18 anni. <button type="button" class="lnk" data-doc="privacy">Privacy</button> · <button type="button" class="lnk" data-doc="ai">Intelligenza artificiale</button></p>
     <div class="sacts"><button type="button" class="btn-ghost" id="aiokno">Non ora</button><button type="button" class="btn-main" id="aiokyes">Ho capito, continua</button></div>
   </div>
 </div>
@@ -214,85 +219,110 @@
   <div class="st-panel">
     <div class="st-head"><div class="st-wrap"><h2>Impostazioni</h2><button type="button" class="st-close" data-sclose aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div></div>
     <div class="st-body"><div class="st-wrap">
-      <h3 class="st-label">La tua scheda tecnica</h3>
-      <form class="st-group form" id="pform" autocomplete="off">
-        <div class="frow"><span>Sesso biologico</span><div class="seg sm" id="psex" role="group" aria-label="Sesso biologico"><button type="button" data-v="f">Donna</button><button type="button" data-v="m">Uomo</button></div></div>
-        <label class="frow"><span>Età</span><span class="fin"><input type="number" name="eta" inputmode="numeric" min="14" max="100" step="1"><em>anni</em></span></label>
-        <label class="frow"><span>Altezza</span><span class="fin"><input type="number" name="alt" inputmode="numeric" min="120" max="230" step="1"><em>cm</em></span></label>
-        <label class="frow"><span>Peso attuale</span><span class="fin"><input type="number" name="peso" inputmode="decimal" min="30" max="300" step="0.1"><em>kg</em></span></label>
-        <label class="frow"><span>Massa grassa <small>facoltativo, da bilancia impedenziometrica o plicometria</small></span><span class="fin"><input type="number" name="bf" inputmode="decimal" min="3" max="60" step="0.1" placeholder="–"><em>%</em></span></label>
-        <label class="frow"><span>Metabolismo basale misurato <small>facoltativo: solo se l'hai misurato (calorimetria). Altrimenti lo calcolo io</small></span><span class="fin"><input type="number" name="bmr" inputmode="numeric" min="800" max="4000" step="1" placeholder="–"><em>kcal</em></span></label>
-        <div class="frow col"><span>Attività nella giornata, <b>senza contare gli allenamenti</b> <small>gli allenamenti li segni a parte, così non vengono contati due volte. Nei giorni in cui segni i passi uso quelli al posto di questa scelta: è più preciso.</small></span>
-          <div class="opts" id="ppal">
-            <button type="button" data-v="1.2"><b>Sedentaria</b><span>Lavoro alla scrivania, ti muovi poco</span></button>
-            <button type="button" data-v="1.375"><b>Leggera</b><span>Stai spesso in piedi o cammini un po' (5-7.000 passi)</span></button>
-            <button type="button" data-v="1.55"><b>Attiva</b><span>Lavoro in movimento, oltre 10.000 passi</span></button>
-            <button type="button" data-v="1.725"><b>Molto attiva</b><span>Lavoro fisico pesante</span></button>
+
+      <section class="fold" data-fold="prof">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:var(--green);--g:#06210f" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.4" r="4.2"/><path d="M3.8 20.6c.7-4.6 4-7.3 8.2-7.3s7.5 2.7 8.2 7.3Z"/></svg></span><span class="st-txt"><b>Profilo, dieta e peso</b><span id="fs-prof"></span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in"><div class="fold-pad">
+          <h4 class="fold-l">I tuoi numeri</h4>
+          <div class="st-group" id="pres"></div>
+
+          <h4 class="fold-l">La tua scheda tecnica</h4>
+          <form class="st-group form" id="pform" autocomplete="off">
+            <div class="frow"><span>Sesso biologico</span><div class="seg sm" id="psex" role="group" aria-label="Sesso biologico"><button type="button" data-v="f">Donna</button><button type="button" data-v="m">Uomo</button></div></div>
+            <label class="frow"><span>Età</span><span class="fin"><input type="number" name="eta" inputmode="numeric" min="14" max="100" step="1"><em>anni</em></span></label>
+            <label class="frow"><span>Altezza</span><span class="fin"><input type="number" name="alt" inputmode="numeric" min="120" max="230" step="1"><em>cm</em></span></label>
+            <label class="frow"><span>Peso attuale</span><span class="fin"><input type="number" name="peso" inputmode="decimal" min="30" max="300" step="0.1"><em>kg</em></span></label>
+            <label class="frow"><span>Massa grassa <small>facoltativo, da bilancia impedenziometrica o plicometria</small></span><span class="fin"><input type="number" name="bf" inputmode="decimal" min="3" max="60" step="0.1" placeholder="–"><em>%</em></span></label>
+            <label class="frow"><span>Metabolismo basale misurato <small>facoltativo: solo se l'hai misurato (calorimetria). Altrimenti lo calcolo io</small></span><span class="fin"><input type="number" name="bmr" inputmode="numeric" min="800" max="4000" step="1" placeholder="–"><em>kcal</em></span></label>
+            <div class="frow col"><span>Attività nella giornata, <b>senza contare gli allenamenti</b> <small>gli allenamenti li segni a parte, così non vengono contati due volte. Nei giorni in cui segni i passi uso quelli al posto di questa scelta: è più preciso.</small></span>
+              <div class="opts" id="ppal">
+                <button type="button" data-v="1.2"><b>Sedentaria</b><span>Lavoro alla scrivania, ti muovi poco</span></button>
+                <button type="button" data-v="1.375"><b>Leggera</b><span>Stai spesso in piedi o cammini un po' (5-7.000 passi)</span></button>
+                <button type="button" data-v="1.55"><b>Attiva</b><span>Lavoro in movimento, oltre 10.000 passi</span></button>
+                <button type="button" data-v="1.725"><b>Molto attiva</b><span>Lavoro fisico pesante</span></button>
+              </div>
+            </div>
+          </form>
+
+          <h4 class="fold-l">Obiettivo</h4>
+          <form class="st-group form" id="gform" autocomplete="off">
+            <div class="frow"><span>Vuoi</span><div class="seg sm" id="pgoal" role="group" aria-label="Obiettivo"><button type="button" data-v="perdere">Dimagrire</button><button type="button" data-v="mantenere">Mantenere</button><button type="button" data-v="aumentare">Aumentare</button></div></div>
+            <label class="frow" id="rtarget"><span>Peso obiettivo</span><span class="fin"><input type="number" name="target" inputmode="decimal" min="35" max="250" step="0.1"><em>kg</em></span></label>
+            <div class="frow col" id="rrate"><span>Ritmo</span>
+              <div class="seg" id="prate" role="group" aria-label="Ritmo settimanale">
+                <button type="button" data-v="0.25">0,25 kg<small>a settimana</small></button>
+                <button type="button" data-v="0.5">0,5 kg<small>consigliato</small></button>
+                <button type="button" data-v="0.75">0,75 kg<small>a settimana</small></button>
+                <button type="button" data-v="1">1 kg<small>impegnativo</small></button>
+              </div>
+            </div>
+            <div class="frow"><span>Somma al budget le calorie degli allenamenti <small>se lo attivi, quando ti alleni puoi mangiare di più</small></span><label class="sw"><input type="checkbox" id="peat"><span></span></label></div>
+          </form>
+
+          <h4 class="fold-l">Piano del nutrizionista</h4>
+          <div class="st-group" id="planbox"></div>
+        </div></div></div>
+      </section>
+
+      <section class="fold" data-fold="notif">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:var(--amber);--g:#2a1a00" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a5.5 5.5 0 0 0-5.5 5.5v3.7L5 15.5h14l-1.5-3.3V8.5A5.5 5.5 0 0 0 12 3Z"/><circle cx="12" cy="18.6" r="2.2"/></svg></span><span class="st-txt"><b>Notifiche</b><span id="fs-notif"></span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in">
+          <div class="st-row"><span class="st-ic" style="--c:var(--green);--g:#06210f" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h16v1.5a8 8 0 0 1-16 0Z"/><circle cx="9" cy="9" r="2.6"/><circle cx="14.5" cy="7.6" r="3.1"/></svg></span><span class="st-txt"><b id="lbl-non">Calorie di oggi</b><span id="nstate">Resta nella tendina e si aggiorna da sola</span></span><label class="sw"><input type="checkbox" id="non" aria-labelledby="lbl-non"><span></span></label></div>
+          <div class="st-note" id="nnote" hidden><p id="nnote-t"></p><button type="button" class="btn-ghost sm" id="nnote-b">Apri le impostazioni</button></div>
+          <div class="nstyle" id="nstyle">
+            <p class="fold-l">Come la vuoi</p>
+            <div class="nopts">
+              <button type="button" data-ns="sfere" aria-pressed="true"><span class="npv" id="npv-sfere"></span><b>Due sfere</b><span>Mangiate e consumate a confronto</span></button>
+              <button type="button" data-ns="testo" aria-pressed="false"><span class="npv" id="npv-testo"></span><b>Semplice</b><span>Una riga di testo con la barra del budget</span></button>
+            </div>
           </div>
-        </div>
-      </form>
+          <button type="button" class="st-row st-link" id="ntest"><span class="st-ic" style="--c:#8a8580" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11.2 19.6 4.4c.8-.3 1.5.4 1.2 1.2l-6.8 16.1c-.3.8-1.5.7-1.7-.1l-1.6-6.2-6.2-1.6c-.8-.2-.9-1.4-.1-1.7Z"/></svg></span><span class="st-txt"><b>Prova la notifica</b><span>La vedi subito nella tendina</span></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <p class="fold-hint">Le calorie consumate sono metabolismo e movimento di base fino a quest'ora, più passi e allenamenti segnati oggi. La notifica è silenziosa e sulla schermata di blocco mostra solo «InForma».</p>
+        </div></div>
+      </section>
 
-      <h3 class="st-label">Obiettivo</h3>
-      <form class="st-group form" id="gform" autocomplete="off">
-        <div class="frow"><span>Vuoi</span><div class="seg sm" id="pgoal" role="group" aria-label="Obiettivo"><button type="button" data-v="perdere">Dimagrire</button><button type="button" data-v="mantenere">Mantenere</button><button type="button" data-v="aumentare">Aumentare</button></div></div>
-        <label class="frow" id="rtarget"><span>Peso obiettivo</span><span class="fin"><input type="number" name="target" inputmode="decimal" min="35" max="250" step="0.1"><em>kg</em></span></label>
-        <div class="frow col" id="rrate"><span>Ritmo</span>
-          <div class="seg" id="prate" role="group" aria-label="Ritmo settimanale">
-            <button type="button" data-v="0.25">0,25 kg<small>a settimana</small></button>
-            <button type="button" data-v="0.5">0,5 kg<small>consigliato</small></button>
-            <button type="button" data-v="0.75">0,75 kg<small>a settimana</small></button>
-            <button type="button" data-v="1">1 kg<small>impegnativo</small></button>
+      <section class="fold" data-fold="ai">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:var(--violet)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2.5 13.2 9l6.3 2.2-6.3 2.2L11 20l-2.2-6.6L2.5 11.2 8.8 9Z"/><path d="M18.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg></span><span class="st-txt"><b>Intelligenza artificiale</b><span id="fs-ai"></span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in">
+          <div class="frow col"><span>Chiave Gemini <small>serve per «Con l'AI» e per leggere il piano del nutrizionista. Ogni app ha la sua memoria: anche se l'hai già messa in Cosa cucino, va incollata anche qui (può essere la stessa). La crei gratis su aistudio.google.com → Get API key.</small></span>
+            <div class="krow"><input type="password" id="pkey" placeholder="Incolla la chiave" autocomplete="off"><button type="button" class="btn-ghost" id="pkeysave">Salva e prova</button></div>
+            <p class="hint" id="pkeymsg"></p>
           </div>
-        </div>
-        <div class="frow"><span>Somma al budget le calorie degli allenamenti <small>se lo attivi, quando ti alleni puoi mangiare di più</small></span><label class="sw"><input type="checkbox" id="peat"><span></span></label></div>
-      </form>
+        </div></div>
+      </section>
 
-      <h3 class="st-label">Piano del nutrizionista</h3>
-      <div class="st-group" id="planbox"></div>
+      <section class="fold" data-fold="dati">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:var(--blue)" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.6" rx="7.5" ry="2.9"/><path d="M4.5 8.2v3.6c0 1.6 3.4 2.9 7.5 2.9s7.5-1.3 7.5-2.9V8.2c0 1.6-3.4 2.9-7.5 2.9S4.5 9.8 4.5 8.2Z"/><path d="M4.5 14.6v3.6c0 1.6 3.4 2.9 7.5 2.9s7.5-1.3 7.5-2.9v-3.6c0 1.6-3.4 2.9-7.5 2.9s-7.5-1.3-7.5-2.9Z"/></svg></span><span class="st-txt"><b>I tuoi dati</b><span>Backup, ripristino e cancellazione</span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in" id="datagroup"></div></div>
+      </section>
 
-      <h3 class="st-label">I tuoi numeri</h3>
-      <div class="st-group" id="pres"></div>
+      <section class="fold" data-fold="aiuto">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:var(--lime);--g:#141a00" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.6a9.4 9.4 0 1 1 0 18.8 9.4 9.4 0 0 1 0-18.8Zm-.1 4.2c-1.9 0-3.3 1.1-3.5 2.9h2.2c.1-.7.6-1.1 1.3-1.1.8 0 1.3.5 1.3 1.1 0 .6-.3.9-1.1 1.4-.9.6-1.3 1.2-1.3 2.4v.5h2.1v-.4c0-.6.2-.9 1-1.4.9-.6 1.6-1.3 1.6-2.6 0-1.7-1.4-2.8-3.6-2.8Zm-.2 8.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"/></svg></span><span class="st-txt"><b>Aiuto</b><span>Domande frequenti, calcoli e contatti</span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in" id="helpgroup"></div></div>
+      </section>
 
-      <h3 class="st-label">Intelligenza artificiale</h3>
-      <div class="st-group form">
-        <div class="frow col"><span>Chiave Gemini <small>serve per «Con l'AI» e per leggere il piano del nutrizionista. Ogni app ha la sua memoria: anche se l'hai già messa in Cosa cucino, va incollata anche qui (può essere la stessa). La crei gratis su aistudio.google.com → Get API key.</small></span>
-          <div class="krow"><input type="password" id="pkey" placeholder="Incolla la chiave" autocomplete="off"><button type="button" class="btn-ghost" id="pkeysave">Salva e prova</button></div>
-          <p class="hint" id="pkeymsg"></p>
-        </div>
-      </div>
+      <section class="fold" data-fold="legali">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:#5b6b8a" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 2.5h8.5L19 7v14.5H6Zm2.5 7v1.8h8V9.5Zm0 3.6v1.8h8v-1.8Zm0 3.6v1.8h5.5v-1.8Z"/></svg></span><span class="st-txt"><b>Note legali</b><span>Termini, privacy, licenze e crediti</span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in" id="legalgroup"></div></div>
+      </section>
 
-      <h3 class="st-label">I tuoi dati</h3>
-      <div class="st-group">
-        <button type="button" class="st-row" id="bexp"><b>Copia un backup</b><span>Tutti i dati come testo, da incollare dove vuoi</span></button>
-        <button type="button" class="st-row" id="bimp"><b>Ripristina un backup</b><span>Incolla il testo di un backup</span></button>
-        <button type="button" class="st-row danger" id="bwipe"><b>Elimina tutti i miei dati</b><span>Cancella tutto da questo telefono</span></button>
-      </div>
-
-      <h3 class="st-label">Informazioni</h3>
-      <div class="st-group info">
-        <details><summary>Come calcolo i tuoi numeri</summary><div>
-          <p><b>Metabolismo basale</b>: se lo hai misurato uso il tuo valore; se conosci la massa grassa uso la formula di Katch-McArdle (370 + 21,6 × massa magra); altrimenti la formula di Mifflin-St Jeor, la più accurata tra quelle che usano solo peso, altezza, età e sesso.</p>
-          <p><b>Consumo giornaliero</b>: metabolismo basale × livello di attività. Gli allenamenti si aggiungono a parte: calorie = (MET − 1) × peso × ore, cioè solo quelle in più rispetto allo stare fermi. I MET vengono dal Compendium of Physical Activities.</p>
-          <p><b>Proiezione</b>: 1 kg di grasso corporeo vale circa 7.700 kcal. Simulo giorno per giorno il tuo peso ricalcolando il metabolismo mentre dimagrisci. Quando hai almeno 3 settimane di diario e di pesate, confronto quanto hai mangiato con come è cambiato il peso e misuro il tuo consumo reale: da lì le stime diventano molto più precise.</p>
-        </div></details>
-        <details><summary>Salute e sicurezza</summary><div>
-          <p>InForma non è un dispositivo medico e non fa diagnosi. Prima di iniziare una dieta, soprattutto se hai patologie, sei in gravidanza o allattamento, o hai meno di 18 anni, parlane con il medico o con un nutrizionista.</p>
-          <p>Per sicurezza il budget giornaliero non scende mai sotto il tuo metabolismo basale, e l'app non propone obiettivi di peso sotto la soglia di normopeso (IMC 18,5).</p>
-          <p>Se il rapporto con il cibo ti crea ansia o senso di colpa, puoi parlarne con il tuo medico o chiamare il numero verde SOS Disturbi Alimentari 800 180 969.</p>
-        </div></details>
-        <details><summary>Privacy</summary><div>
-          <p>Profilo, peso, diario alimentare e allenamenti restano salvati solo su questo telefono. Non abbiamo server e non raccogliamo dati.</p>
-          <p>Solo quando usi «Con l'AI» o leggi il piano del nutrizionista, il testo o le immagini che scegli vengono inviati a Google Gemini con la tua chiave, secondo i termini di Google. Non inviamo nome, peso o altri dati del profilo.</p>
-          <p>Puoi cancellare tutto in qualsiasi momento con «Elimina tutti i miei dati».</p>
-        </div></details>
-      </div>
       <p class="st-foot" id="ver">InForma</p>
     </div></div>
   </div>
 </div>
 
+<!-- documenti: aiuto e note legali -->
+<div class="doc" id="doc" role="dialog" aria-modal="true" aria-labelledby="doc-t" hidden>
+  <div class="st-head"><div class="st-wrap">
+    <button type="button" class="st-close" data-close aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2 id="doc-t"></h2><span class="doc-sp" aria-hidden="true"></span>
+  </div></div>
+  <div class="st-body" id="docbody"><div class="st-wrap doc-in" id="docin"></div></div>
+</div>
+
 <div class="toast" id="toast" hidden role="status"><span id="toastmsg"></span><button type="button" id="undo" hidden>Annulla</button></div>
 <script src="foods.js"></script>
+<script src="docs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
