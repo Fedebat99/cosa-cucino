@@ -1,1 +1,37 @@
-
+name: Crea APK InForma
+on:
+  push:
+    paths:
+      - 'informa/**'
+      - '.github/workflows/informa.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: informa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Chiave di firma
+        run: base64 -d ../app/keystore.b64 > app/informa.jks
+      - name: Compila
+        run: gradle assembleRelease --no-daemon
+      - name: Rinomina
+        run: cp app/build/outputs/apk/release/app-release.apk ../InForma.apk
+      - name: Pubblica release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: informa-v1.0.${{ github.run_number }}
+          name: InForma ${{ github.run_number }}
+          files: InForma.apk
+          make_latest: false
