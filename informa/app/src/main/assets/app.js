@@ -1,5 +1,5 @@
 {
-const APPV='1.0';
+const APPV='1.1';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -55,9 +55,10 @@ const bmr=w=>bmrInfo(w).v;
 const goal=()=>minor()?'mantenere':(P.goal||'mantenere');
 const minTarget=()=>Math.ceil(18.5*hM()*hM()*10)/10;
 /* piano: budget giornaliero (senza allenamenti) con i limiti di sicurezza */
-function plan(w){
+function plan(w,d,base){
   w=w||weightAt(today());
-  const m=meas(),b=bmr(w),tdee=b*num(P.pal)*(m?m.factor:1),g=goal();
+  const m=meas(),b=bmr(w),g=goal();
+  const tdee=(base!=null?base:d?baseExp(d,w):b*num(P.pal))*(m?m.factor:1);
   let rate=g==='mantenere'?0:num(P.rate)||0.5;
   const notes=[];
   if(minor())notes.push(['warn','Hai meno di 18 anni: l\'app non calcola diete dimagranti. Il budget è quello per mantenere il peso. Per cambiare peso parlane con il medico.']);
@@ -81,10 +82,21 @@ function actKcal(a,w){
   return Math.max(0,(num(a.met)-1)*w*num(a.min)/60);
 }
 const exKcal=d=>peek(d).a.reduce((s,a)=>s+actKcal(a,weightAt(d)),0);
+/* passi della giornata: lunghezza del passo dall'altezza (0,415 × altezza negli uomini, 0,413 nelle donne);
+   camminare costa circa 0,5 kcal per kg per km oltre al riposo (ACSM). I primi 3.000 passi sono già nella vita sedentaria. */
+const STEP_BASE=3000,PAL_SED=1.2;
+const steps=d=>num(peek(d).steps);
+const hasSteps=d=>steps(d)>0;
+const stride=()=>num(P.alt)*(P.sex==='m'?0.415:0.413)/100;
+const stepsKm=n=>n*stride()/1000;
+const stepKcalN=(n,w)=>0.5*w*stepsKm(Math.max(0,n-STEP_BASE));
+const stepKcal=d=>hasSteps(d)?stepKcalN(steps(d),weightAt(d)):0;
+/* consumo di base del giorno (senza allenamenti): con i passi uso la vita sedentaria + i passi, altrimenti il livello di attività scelto */
+const baseExp=(d,w)=>hasSteps(d)?bmr(w)*PAL_SED+stepKcalN(steps(d),w):bmr(w)*num(P.pal);
 const eaten=d=>peek(d).f.reduce((s,x)=>s+num(x.kcal),0);
 const macro=(d,k)=>peek(d).f.reduce((s,x)=>s+num(x[k]),0);
 const hasFood=d=>peek(d).f.length>0;
-function dayBudget(d){const p=plan(weightAt(d));return p.budget+(P.eat?exKcal(d):0)}
+function dayBudget(d){const p=plan(weightAt(d),d);return p.budget+(P.eat?exKcal(d):0)}
 function macroTargets(budget,w){
   const h=hM(),ref=bmi(w)>30?25*h*h:w;
   const prot=r0(ref*(goal()==='perdere'?1.8:1.6));
@@ -118,17 +130,20 @@ function nowWeight(){
 
 /* abitudini recenti: media delle calorie nei giorni registrati e degli allenamenti */
 function habits(n=14){
-  const t=today();let fi=0,fd=0,ex=0;
-  for(let i=1;i<=n;i++){const d=addD(t,-i);if(hasFood(d)){fi+=eaten(d);fd++}ex+=exKcal(d)}
-  return {intake:fd?fi/fd:0,days:fd,ex:ex/n};
+  const t=today();let fi=0,fd=0,ex=0,sn=0,sd=0;
+  for(let i=1;i<=n;i++){const d=addD(t,-i);if(hasFood(d)){fi+=eaten(d);fd++}ex+=exKcal(d);if(hasSteps(d)){sn+=steps(d);sd++}}
+  /* con almeno 3 giorni di passi segnati, la giornata tipo usa i tuoi passi medi */
+  return {intake:fd?fi/fd:0,days:fd,ex:ex/n,steps:sd?sn/sd:0,useSteps:sd>=3};
 }
+/* consumo di base di una giornata tipo al peso w */
+const typBase=(h,w)=>h.useSteps?bmr(w)*PAL_SED+stepKcalN(h.steps,w):bmr(w)*num(P.pal);
 /* consumo reale misurato dai dati: confronta calorie mangiate e andamento del peso (almeno 3 settimane) */
 function measured(){
   const ks=Object.keys(W).sort();if(ks.length<3)return null;
   const t=today(),start=addD(t,-27);
   const inWin=ks.filter(k=>k>=start);if(inWin.length<3||diffD(inWin[0],inWin[inWin.length-1])<14)return null;
   let fi=0,fd=0,model=0;
-  for(let d=inWin[0];d<=inWin[inWin.length-1];d=addD(d,1)){if(hasFood(d)){fi+=eaten(d);fd++;model+=bmr(weightAt(d))*num(P.pal)+exKcal(d)}}
+  for(let d=inWin[0];d<=inWin[inWin.length-1];d=addD(d,1)){if(hasFood(d)){fi+=eaten(d);fd++;model+=baseExp(d,weightAt(d))+exKcal(d)}}
   const span=diffD(inWin[0],inWin[inWin.length-1])+1;
   if(fd<Math.max(10,span*0.7))return null;
   const rg=regress(inWin[0],inWin[inWin.length-1]);if(!rg)return null;
@@ -137,10 +152,10 @@ function measured(){
   return {real,model:mod,factor:Math.min(1.25,Math.max(0.75,real/mod)),days:span};
 }
 /* simulazione giorno per giorno: il metabolismo scende man mano che il peso cala */
-function simulate(w0,intakeFn,f,exAvg,maxDays=730){
+function simulate(w0,intakeFn,f,h,maxDays=730){
   const tw=targetW(),g=goal(),pts=[[0,w0]];let w=w0,eta=null;
   for(let i=1;i<=maxDays;i++){
-    const exp=(bmr(w)*num(P.pal)+exAvg)*f;
+    const exp=(typBase(h,w)+h.ex)*f;
     w+=(intakeFn(w)-exp)/KCAL_KG;
     if(i%3===0||i===maxDays)pts.push([i,w]);
     if(tw&&eta==null&&((g==='perdere'&&w<=tw)||(g==='aumentare'&&w>=tw))){eta=i;pts.push([i,w]);break}
@@ -151,9 +166,9 @@ function simulate(w0,intakeFn,f,exAvg,maxDays=730){
 function projections(){
   const w0=nowWeight();
   const h=habits(),m=meas(),f=m?m.factor:1;
-  const pl=plan(w0);
-  const planSim=simulate(w0,w=>plan(w).budget+(P.eat?h.ex:0),f,h.ex);
-  const realSim=h.days>=3?simulate(w0,()=>h.intake,f,h.ex):null;
+  const pl=plan(w0,null,typBase(h,w0));
+  const planSim=simulate(w0,w=>plan(w,null,typBase(h,w)).budget+(P.eat?h.ex:0),f,h);
+  const realSim=h.days>=3?simulate(w0,()=>h.intake,f,h):null;
   return {w0,h,m,f,planSim,realSim,pl};
 }
 
@@ -221,12 +236,13 @@ function renderDieta(){
   const d=peek(cur),eat=eaten(cur),ex=exKcal(cur);
   const sum=$('#dsum');
   if(ready()){
-    const w=weightAt(cur),p=plan(w),bud=p.budget+(P.eat?ex:0),left=bud-eat,mt=macroTargets(bud,w);
+    const w=weightAt(cur),p=plan(w,cur),bud=p.budget+(P.eat?ex:0),left=bud-eat,mt=macroTargets(bud,w);
     sum.classList.toggle('over',left<0);
     sum.innerHTML=`<div class="ring">${ring(eat,bud,'var(--green)')}<div class="in"><b>${it(Math.abs(r0(left)))}</b><small>${left>=0?'kcal restano':'kcal oltre'}</small></div></div>
     <div class="sumtxt">
       <div class="kv"><span>Budget del giorno</span><b>${it(r0(bud))}</b></div>
       <div class="kv"><span>Mangiate</span><b>${it(r0(eat))}</b></div>
+      ${hasSteps(cur)?`<div class="kv"><span>Passi (${it(steps(cur))})</span><b>+${it(r0(stepKcal(cur)))}</b></div>`:''}
       ${ex?`<div class="kv"><span>Allenamento${P.eat?' (aggiunte)':''}</span><b>${P.eat?'+':''}${it(r0(ex))}</b></div>`:''}
     </div>
     <div class="macros">${[['p','Proteine','var(--blue)'],['c','Carboidrati','var(--green)'],['f','Grassi','var(--violet)']].map(([k,l,c])=>{const v=macro(cur,k),t=mt[k];return `<div class="mac"><span>${l}</span><span class="bar"><i style="width:${t?Math.min(100,v/t*100):0}%;background:${c}"></i></span><b>${r0(v)}/${t} g</b></div>`}).join('')}</div>`;
@@ -241,28 +257,51 @@ function renderDieta(){
       <button type="button" class="add" data-add-meal="${k}">+ Aggiungi a ${l.toLowerCase()}</button></div></div>`;
   }).join('');
 }
+/* icone a tratto, disegnate su una griglia di 24 */
 const ICONS={
-  walk:'<path d="M13 4.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM9.6 8l-2.8 3.6 1.6 1.2 1.6-2 .8 3.2-2.6 6.5 1.9.7 2.3-5.8 1.9 2.4V21h2v-4.5l-2.4-3.2-.7-3 1 1.2H18v-2h-2.6L13.4 7.3a2 2 0 0 0-1.6-.8H11Z"/>',
-  run:'<path d="M15 4.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-4.2 3.2-3.6 1.6L6 12.6l1.8.8.9-2.3 1.6-.7-1.5 6-4 2.3 1 1.7 4.6-2.6.8-2.8 2.1 2.4V22h2v-5.5l-2.4-2.8.7-3a6 6 0 0 0 4.2 2v-2a4 4 0 0 1-3.4-2.1l-.8-1.3a2 2 0 0 0-2.4-.8Z"/>',
-  bike:'<path d="M15 4.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5.5 12a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Zm13-2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM11.2 7 7.5 10.4l3.2 2.6V18h2v-6l-1.9-1.6 2-1.8 1.3 1.5H18v-2h-3l-2-2.4a1.5 1.5 0 0 0-1.8-.7Z"/>',
-  swim:'<path d="M16 6.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM8.5 6 5 8.2l1 1.7 2.6-1.6 1.3 1.6-4.7 3.3c.5.2 1 .3 1.3.3.8 0 1.3-.5 2-.5s1.2.5 2 .5 1.3-.5 2-.5c.5 0 .9.2 1.3.4L10.7 7.2A2 2 0 0 0 8.5 6ZM2 17v2c1 0 1.6-.6 2.4-.6s1.4.6 2.4.6 1.6-.6 2.4-.6 1.4.6 2.4.6 1.6-.6 2.4-.6 1.4.6 2.4.6 1.6-.6 2.4-.6S20 19 21 19h1v-2c-1 0-1.6-.6-2.4-.6s-1.4.6-2.4.6-1.6-.6-2.4-.6-1.4.6-2.4.6-1.6-.6-2.4-.6-1.4.6-2.4.6-1.6-.6-2.4-.6S3 17 2 17Z"/>',
-  weight:'<path d="M2 10h2V8h2v8H4v-2H2Zm4-3h3v10H6Zm12 0h-3v10h3Zm2 1h2v2h2v4h-2v2h-2Zm-11 3h6v2H9Z"/>',
-  hiit:'<path d="M13 2 5 13h5.5L9 22l9-12h-5.6Z"/>',
-  row:'<path d="M14 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-5 3.5 4 .8 2.8 3.2H20v2h-5l-1.6-1.8-.8 3.3H17v2H4v-2h6.5l1.3-5.3-2.7-.5L7 13l-1.7-1Z"/>',
-  ball:'<path d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19Zm0 2a7.5 7.5 0 0 0-5.4 2.3l1.6 2.9h3.3L13 7.2l-.7-2.7Zm2.4.4.8 2.6 2.7.9.8-.8a7.5 7.5 0 0 0-4.3-2.7Zm-6.6 6.8-2 .3a7.5 7.5 0 0 0 1.4 5.1l1.9-.9.2-3.3Zm3.9.1-1.9 1.9.3 3.1 2.6 1.1 2.6-2.4-.6-3.1Zm6.4-.8-2.5 1 .6 3.2 2 1a7.5 7.5 0 0 0 .7-5.2Z"/>',
-  dance:'<path d="M13 3.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM9.5 7 6 9l1 1.7 2.2-1.3L10 12l-3 4.3 1.6 1.2 2.6-3.6 1.5 2V21h2v-5.7l-2-2.6.6-2.7 2.8 1.5 1-1.7-4.6-2.6a2 2 0 0 0-1.4-.2Z"/>',
-  yoga:'<path d="M14 4.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5 9.5 11 8h2l6 1.5-.5 2-4.5-1.1v3.2l3.4 4.7-1.6 1.2-3.3-4.5-3.3 4.5-1.6-1.2 3.4-4.7v-3.2l-4.5 1.1Z"/>'
+ steps:'<ellipse cx="8" cy="7.6" rx="2.9" ry="4.4"/><ellipse cx="8.3" cy="15.4" rx="2" ry="2.3"/><ellipse cx="16" cy="10.6" rx="2.9" ry="4.4"/><ellipse cx="15.7" cy="18.4" rx="2" ry="2.3"/>',
+ walk:'<circle cx="12.5" cy="3.8" r="2"/><path d="M12.2 7.5 11 13.2"/><path d="M11 13.2 8.6 21M11 13.2l3 3.4 1.2 4.4"/><path d="M12 8.6 8.6 11.4M12 8.6l3.3 2.6"/>',
+ run:'<circle cx="15" cy="4.2" r="1.7"/><path d="M5.5 20.5l3.8-.6 2.2-3.4"/><path d="M15.5 21l-.6-4.6-3.4-2.5 1.6-4.7"/><path d="M6.5 11.2l2.5-2.4h4.1l2.2 3.2 3.2.8"/>',
+ bike:'<circle cx="5.8" cy="16.5" r="3.7"/><circle cx="18.2" cy="16.5" r="3.7"/><path d="M5.8 16.5l3.6-7h6.2l2.6 7"/><path d="M9.4 9.5l3.4 7h-7"/><path d="M8.2 6.5h3"/><path d="M15.6 9.5l-.9-3h2.2"/>',
+ swim:'<circle cx="16.5" cy="7" r="1.8"/><path d="M4 11.5l4.5-3 3.2 2.2 2.8-1.8"/><path d="M2.5 16.2c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3 1.2"/><path d="M2.5 20.2c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3 1.2"/>',
+ weight:'<path d="M8 12h8"/><rect x="4.6" y="7" width="3.4" height="10" rx="1.2"/><rect x="16" y="7" width="3.4" height="10" rx="1.2"/><path d="M2.5 10v4M21.5 10v4"/>',
+ hiit:'<path d="M13.2 2.8 5.5 13.2h5.6l-1.3 8 7.7-10.4h-5.6Z"/>',
+ ellip:'<path d="M4.5 12c0-3 3.4-5.5 7.5-5.5s7.5 2.5 7.5 5.5-3.4 5.5-7.5 5.5c-2.6 0-4.9-1-6.2-2.5"/><path d="M4.6 17.4l1.2-2.4 2.6.6"/>',
+ row:'<path d="M3 15.5h14l4-3"/><path d="M4.5 15.5l2 4h9l2-4"/><path d="M9 15.5 15 4"/><circle cx="15.6" cy="3.6" r=".1"/>',
+ hike:'<path d="M2.5 19.5 9 8.5l3.6 6 2.4-3.6 6.5 8.6Z"/><path d="M7.2 11.5l1.8 1.3 1.6-1.1"/>',
+ soccer:'<circle cx="12" cy="12" r="9"/><path d="M12 8.2l3.4 2.5-1.3 4h-4.2l-1.3-4Z"/><path d="M12 8.2V3.2M15.4 10.7l4.6-1.6M14.1 14.7l2.8 4M9.9 14.7l-2.8 4M8.6 10.7 4 9.1"/>',
+ racket:'<ellipse cx="9.5" cy="9" rx="5.6" ry="6.2" transform="rotate(-40 9.5 9)"/><path d="M13.4 13.4l6.6 6.6"/><path d="M6.4 6.2l6.2 5.4M5.6 9.8l4.8 3.6M9.2 4.6l3.8 5.2"/><circle cx="19" cy="5" r="1.9"/>',
+ basket:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18"/><path d="M5.6 5.6c2.4 2.4 2.4 10.4 0 12.8M18.4 5.6c-2.4 2.4-2.4 10.4 0 12.8"/>',
+ volley:'<circle cx="12" cy="12" r="9"/><path d="M12 3c-1.5 4 0 8 4 9.5 2.2.8 4.2.3 5-.5"/><path d="M12 12c-3.5 2.5-7.5 2.8-8.7.9"/><path d="M12 12c1 4.3-.5 7.8-2 9"/>',
+ dance:'<path d="M9 18V5.5l11-2.3V16"/><circle cx="6.6" cy="18" r="2.6"/><circle cx="17.6" cy="16" r="2.6"/><path d="M9 9.6l11-2.3"/>',
+ box:'<path d="M7.5 11V7.6A4.6 4.6 0 0 1 12.1 3h1.3a4.6 4.6 0 0 1 4.6 4.6v5.2a3.7 3.7 0 0 1-3.7 3.7H10a2.5 2.5 0 0 1-2.5-2.5V11Z"/><path d="M7.5 11H6a2 2 0 0 0-2 2v.2a2 2 0 0 0 2 2h1.5"/><path d="M9.5 16.5V21h7v-4.5"/><path d="M12 10.5h4"/>',
+ rope:'<path d="M6 3.5v6M18 3.5v6"/><rect x="4.6" y="2.5" width="2.8" height="6" rx="1.4"/><rect x="16.6" y="2.5" width="2.8" height="6" rx="1.4"/><path d="M6 9.5c0 8 2.6 11 6 11s6-3 6-11"/>',
+ yoga:'<circle cx="12" cy="4.6" r="1.8"/><path d="M12 8v6.5"/><path d="M5 10.5l3.6 1.5h6.8l3.6-1.5"/><path d="M4.5 19c2.2-1.8 4.7-2.6 7.5-2.6s5.3.8 7.5 2.6"/><path d="M8.6 15.2 12 16.4l3.4-1.2"/>',
+ pilates:'<circle cx="12" cy="12" r="7.6"/><rect x="2.4" y="10" width="2.8" height="4" rx="1"/><rect x="18.8" y="10" width="2.8" height="4" rx="1"/>',
+ stretch:'<circle cx="12" cy="4" r="1.8"/><path d="M5.5 7.5 12 9l6.5-1.5"/><path d="M12 9v5.5l-4 6.5M12 14.5l4 6.5"/>'
 };
+ICONS.ball=ICONS.soccer;
 const icon=k=>`<span class="aico"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.hiit}</svg></span>`;
+const svgI=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 const INT=['bassa','media','alta'];
 function renderAllen(){
   setupBox('#setup-a');
-  const d=peek(cur),w=weightAt(cur),tot=exKcal(cur),mins=d.a.reduce((s,a)=>s+num(a.min),0);
-  $('#asum').innerHTML=`<div class="ring">${ring(mins,60,'var(--blue)')}<div class="in"><b>${it(r0(tot))}</b><small>kcal consumate</small></div></div>
-    <div class="sumtxt"><div class="kv"><span>Minuti di allenamento</span><b>${it(mins)}</b></div><div class="kv"><span>Allenamenti</span><b>${d.a.length}</b></div>
-    <p class="hint">Conto solo le calorie in più rispetto allo stare fermi${ready()?`, con il tuo peso di ${it(w,1)} kg`:''}.${P.eat&&tot?' Le ho aggiunte al budget della dieta.':''}</p></div>`;
-  $('#alist').innerHTML=d.a.length?d.a.map(a=>`<div class="row arow" data-id="${esc(a.id)}">${icon(a.icon)}<span class="nm">${esc(a.name)}<small>${it(num(a.min))} min · intensità ${INT[a.int]||'media'}${num(a.watch)>0?' · dallo smartwatch':''}</small></span><span class="kc">${it(r0(actKcal(a,w)))} kcal</span><button type="button" class="del" data-del-act aria-label="Togli ${esc(a.name)}">×</button></div>`).join(''):'<div class="empty">Nessun allenamento in questo giorno.</div>';
+  const d=peek(cur),w=weightAt(cur),n=steps(cur),tot=exKcal(cur),mins=d.a.reduce((s,a)=>s+num(a.min),0);
+  $('#stepsb').innerHTML=`<div class="ring">${ring(n,10000,'var(--blue)')}<div class="in"><b>${n?it(n):'0'}</b><small>passi</small></div></div>
+    <div><h3>${svgI('steps')}Passi del giorno</h3>
+    ${n&&ready()?`<div class="kv"><span>Distanza</span><b>${it(stepsKm(n),1)} km</b></div><div class="kv"><span>Calorie in più</span><b>+${it(r0(stepKcal(cur)))} kcal</b></div>`:`<p class="hint">Tutti i passi della giornata, anche al lavoro: li trovi nel contapassi del telefono o dello smartwatch.</p>`}
+    </div>
+    <form class="srow2 full" id="stepsf" autocomplete="off"><input type="number" id="stepsv" inputmode="numeric" min="0" max="100000" step="1" placeholder="Passi di oggi, es. 12000" value="${n||''}" aria-label="Passi del giorno"><button type="submit">${n?'Aggiorna':'Salva'}</button></form>
+    ${n?`<p class="hint full">Il budget di questo giorno usa i tuoi passi al posto del livello di attività della scheda. Se il contapassi conta anche i passi di un allenamento segnato qui sotto, togli quell'allenamento o i suoi passi.</p>`:''}`;
+  $('#aday').textContent=d.a.length?`${it(r0(tot))} kcal · ${it(mins)} min`:'';
+  $('#alist').innerHTML=d.a.length?d.a.map(a=>`<div class="row arow" data-id="${esc(a.id)}">${icon(a.icon)}<span class="nm">${esc(a.name)}<small>${it(num(a.min))} min · intensità ${INT[a.int]||'media'}${num(a.watch)>0?' · dallo smartwatch':''}</small></span><span class="kc">${it(r0(actKcal(a,w)))} kcal</span><button type="button" class="del" data-del-act aria-label="Togli ${esc(a.name)}">×</button></div>`).join(''):'<div class="empty">Nessun allenamento in questo giorno. Conto solo le calorie in più rispetto allo stare fermi.</div>';
 }
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='stepsf')return;e.preventDefault();
+  const v=Math.round(num($('#stepsv').value));if(v<0||v>100000){$('#stepsv').focus();return}
+  const dd=day(cur),prev=dd.steps;if(v>0)dd.steps=v;else delete dd.steps;saveLog();render();
+  toast(v?`Passi salvati: ${it(v)}${ready()?` · +${it(r0(stepKcal(cur)))} kcal`:''}`:'Passi tolti',()=>{if(prev)dd.steps=prev;else delete dd.steps;saveLog();render()});
+});
 function render(){
   renderDaybars();
   if(view==='dieta')renderDieta();
@@ -466,13 +505,14 @@ const SV=(w,h,inner)=>`<svg viewBox="0 0 ${w} ${h}" role="img">${inner}</svg>`;
 function niceMax(v){if(v<=0)return 100;const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1.2?1.2:n<=1.5?1.5:n<=2?2:n<=2.5?2.5:n<=3?3:n<=4?4:n<=5?5:n<=6?6:n<=8?8:10)*p}
 const shortD=d=>pd(d).toLocaleDateString('it-IT',{day:'numeric',month:'short'}).replace('.','');
 /* grafico a barre con linea di riferimento facoltativa */
-function bars(id,dates,vals,col,ref,unit,tipFn){
+function bars(id,dates,vals,col,ref,unit,tipFn,stack){
   const W0=340,H0=170,L=34,B=22,T=8,R=6,cw=W0-L-R,ch=H0-T-B;
-  const mx=niceMax(Math.max(...vals,...(ref||[]).filter(Boolean),1));
+  const mx=niceMax(Math.max(...vals.map((v,i)=>v+(stack?stack[i]:0)),...(ref||[]).filter(Boolean),1));
   const n=dates.length,bw=cw/n,gap=n>40?0.15:n>14?0.25:0.35;
   let g='';
   for(let i=0;i<=4;i++){const y=T+ch-ch*i/4;g+=`<line class="grid" x1="${L}" x2="${W0-R}" y1="${y}" y2="${y}"/><text class="axis" x="${L-5}" y="${y+3.5}" text-anchor="end">${(v=>mx>=2000&&v?it(v/1000,v%1000?1:0)+'k':it(r0(v)))(mx*i/4)}</text>`}
-  vals.forEach((v,i)=>{const h=ch*v/mx,x=L+i*bw+bw*gap/2;g+=`<rect class="bar" data-i="${i}" x="${x}" y="${T+ch-h}" width="${Math.max(1,bw*(1-gap))}" height="${Math.max(0,h)}" rx="${Math.min(4,bw*(1-gap)/2)}" fill="${col}"/>`});
+  vals.forEach((v,i)=>{const s2=stack?stack[i]:0,h=ch*v/mx,h2=ch*s2/mx,x=L+i*bw+bw*gap/2,bwi=Math.max(1,bw*(1-gap)),rx=Math.min(4,bwi/2);
+    g+=`<g class="bar" data-i="${i}">${s2?`<rect x="${x}" y="${T+ch-h-h2}" width="${bwi}" height="${h2}" rx="${rx}" fill="#8fb8ff"/>`:''}<rect x="${x}" y="${T+ch-h}" width="${bwi}" height="${Math.max(0,h)}" rx="${rx}" fill="${col}"/></g>`});
   if(ref){const pts=ref.map((v,i)=>v?`${L+i*bw+bw/2},${T+ch-ch*v/mx}`:null);let seg=[],paths=[];pts.forEach(p=>{if(p)seg.push(p);else{if(seg.length)paths.push(seg);seg=[]}});if(seg.length)paths.push(seg);
     paths.forEach(s=>{g+=s.length>1?`<polyline class="lim" points="${s.join(' ')}" stroke="var(--ink)"/>`:`<circle cx="${s[0].split(',')[0]}" cy="${s[0].split(',')[1]}" r="2" fill="var(--ink)"/>`})}
   const step=Math.ceil(n/6);dates.forEach((d,i)=>{if(i%step===0||i===n-1&&n<=8)g+=`<text class="axis" x="${L+i*bw+bw/2}" y="${H0-6}" text-anchor="middle">${n<=7?pd(d).toLocaleDateString('it-IT',{weekday:'short'}).replace('.',''):shortD(d)}</text>`});
@@ -511,13 +551,16 @@ function renderCharts(){
     <div class="legend"><span><i style="background:var(--green)"></i>mangiate</span>${ready()?'<span><i class="d"></i>budget del giorno</span>':''}</div>`;
   if(logged.length)bars('#c1',dates,ev,'var(--green)',ready()?bud:null,'kcal',i=>{const d=dates[i];return hasFood(d)?`${dayName(d)} ${shortD(d)}: ${it(r0(ev[i]))} kcal${ready()?` su ${it(r0(bud[i]))}`:''}`:`${dayName(d)} ${shortD(d)}: non registrato`});
   else $('#c1 .plot').innerHTML='<div class="nodata">Quando segni i pasti nella Dieta, qui vedi l\'andamento giorno per giorno.</div>';
-  /* 2: calorie degli allenamenti */
-  const xv=dates.map(exKcal),xd=dates.filter(d=>peek(d).a.length),tot=xv.reduce((s,v)=>s+v,0),mins=dates.reduce((s,d)=>s+peek(d).a.reduce((a,b)=>a+num(b.min),0),0);
-  $('#c2').innerHTML=`<h3>Calorie degli allenamenti</h3><p class="sub">Solo quelle in più rispetto allo stare fermi</p>
-    <div class="big"><div><b>${it(r0(tot))}</b><span>kcal nel periodo</span></div><div><b>${it(r0(tot/range))}</b><span>media al giorno</span></div><div><b>${xd.length}</b><span>giorni di allenamento</span></div><div><b>${mins>=120?it(mins/60,1)+' h':it(mins)+' min'}</b><span>tempo totale</span></div></div>
-    <div class="tip">${xd.length?'Tocca una barra per i dettagli':''}</div><div class="plot"></div>`;
-  if(xd.length)bars('#c2',dates,xv,'var(--blue)',null,'kcal',i=>{const d=dates[i],a=peek(d).a;return a.length?`${dayName(d)} ${shortD(d)}: ${it(r0(xv[i]))} kcal · ${a.map(x=>x.name).join(', ')}`:`${dayName(d)} ${shortD(d)}: riposo`});
-  else $('#c2 .plot').innerHTML='<div class="nodata">Quando segni un allenamento, qui vedi quante calorie hai consumato.</div>';
+  /* 2: calorie del movimento: allenamenti + passi */
+  const xv=dates.map(exKcal),sv=dates.map(stepKcal),xd=dates.filter(d=>peek(d).a.length),sdd=dates.filter(hasSteps);
+  const tot=xv.reduce((s,v)=>s+v,0)+sv.reduce((s,v)=>s+v,0),mins=dates.reduce((s,d)=>s+peek(d).a.reduce((a,b)=>a+num(b.min),0),0);
+  const avgSteps=sdd.length?sdd.reduce((s,d)=>s+steps(d),0)/sdd.length:0;
+  $('#c2').innerHTML=`<h3>Calorie consumate in movimento</h3><p class="sub">Allenamenti e passi, solo le calorie in più rispetto allo stare fermi</p>
+    <div class="big"><div><b>${it(r0(tot))}</b><span>kcal nel periodo</span></div><div><b>${it(r0(tot/range))}</b><span>media al giorno</span></div>${sdd.length?`<div><b>${it(r0(avgSteps))}</b><span>passi medi</span></div>`:''}<div><b>${mins>=120?it(mins/60,1)+' h':it(mins)+' min'}</b><span>di allenamento</span></div></div>
+    <div class="tip">${xd.length||sdd.length?'Tocca una barra per i dettagli':''}</div><div class="plot"></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>allenamenti</span><span><i style="background:#8fb8ff"></i>passi</span></div>`;
+  if(xd.length||sdd.length)bars('#c2',dates,xv,'var(--blue)',null,'kcal',i=>{const d=dates[i],a=peek(d).a,parts=[];if(hasSteps(d))parts.push(`${it(steps(d))} passi (+${it(r0(sv[i]))})`);if(a.length)parts.push(`${a.map(x=>x.name).join(', ')} (+${it(r0(xv[i]))})`);return `${dayName(d)} ${shortD(d)}: ${parts.length?it(r0(xv[i]+sv[i]))+' kcal · '+parts.join(' · '):'riposo'}`},sv);
+  else $('#c2 .plot').innerHTML='<div class="nodata">Quando segni passi o allenamenti, qui vedi quante calorie hai consumato.</div>';
   /* 3: prospettiva di dimagrimento */
   renderProj(dates);
 }
@@ -588,13 +631,13 @@ function fillRes(){
   $$('#prate button').forEach(b=>{b.firstChild.textContent=b.dataset.v.replace('.',',')+' kg'});
   const el=$('#pres');
   if(!ready()){el.innerHTML='<div class="note">Inserisci sesso, età, altezza, peso e attività: qui vedrai metabolismo, consumo giornaliero e budget.</div>';return}
-  const w=weightAt(today()),bi=bmrInfo(w),p=plan(w),mt=macroTargets(p.budget,w),b=bmi(w);
-  const cat=b<18.5?'sottopeso':b<25?'normopeso':b<30?'sovrappeso':'obesità';
   const pr=projections(),eta=pr.planSim.eta;
+  const w=weightAt(today()),bi=bmrInfo(w),p=plan(w,null,typBase(pr.h,w)),mt=macroTargets(p.budget,w),b=bmi(w);
+  const cat=b<18.5?'sottopeso':b<25?'normopeso':b<30?'sovrappeso':'obesità';
   el.innerHTML=`<div class="res">
     <div><span>Indice di massa corporea</span><b>${it(b,1)}</b><small>${cat}</small></div>
     <div><span>Metabolismo basale</span><b>${it(r0(bi.v))}</b><small>kcal · ${bi.f}</small></div>
-    <div><span>Consumo giornaliero</span><b>${it(r0(p.tdee))}</b><small>kcal, senza allenamenti${p.measured?' · misurato sui tuoi dati':''}</small></div>
+    <div><span>Consumo giornaliero</span><b>${it(r0(p.tdee))}</b><small>kcal, senza allenamenti${p.measured?' · misurato sui tuoi dati':''}${pr.h.useSteps?` · con i tuoi ${it(r0(pr.h.steps))} passi medi`:''}</small></div>
     <div><span>Budget giornaliero</span><b>${it(r0(p.budget))}</b><small>kcal${P.eat?' + quelle degli allenamenti':''}</small></div>
     <div class="wide"><span>Macronutrienti consigliati al giorno</span><b>${mt.p} g · ${mt.c} g · ${mt.f} g</b><small>proteine · carboidrati · grassi</small></div>
     ${p.goal!=='mantenere'&&targetW()?`<div class="wide"><span>Obiettivo ${it(targetW(),1)} kg, rispettando il budget</span><b>${eta!=null?etaTxt(eta):'oltre 2 anni'}</b><small>${eta!=null?'tra circa '+durTxt(eta):''}${pr.m?' · stima corretta con il tuo consumo misurato':''}</small></div>`:''}
