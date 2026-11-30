@@ -2,6 +2,12 @@ package it.informa.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.app.NotificationManager;
+import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -26,6 +32,7 @@ public class MainActivity extends Activity {
   private ValueCallback<Uri[]> fileCb;
   private File camFile;
   private Uri camUri;
+  private static final String NOTIF = "android.permission.POST_NOTIFICATIONS";
 
   @Override
   protected void onCreate(Bundle state) {
@@ -39,6 +46,7 @@ public class MainActivity extends Activity {
     s.setDomStorageEnabled(true);
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(true);
+    web.addJavascriptInterface(new Bridge(), "IFAndroid");
     web.setWebViewClient(new WebViewClient() {
       @Override
       public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -96,6 +104,69 @@ public class MainActivity extends Activity {
   protected void onResume() {
     super.onResume();
     if (loaded && web != null) web.evaluateJavascript("window.ccResume&&ccResume()", null);
+  }
+
+  private void js(final String code) {
+    runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); });
+  }
+
+  private String notifState() {
+    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+    boolean granted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(NOTIF) == PackageManager.PERMISSION_GRANTED;
+    if (!granted) return Status.prefs(this).getBoolean("asked", false) && !shouldShowRequestPermissionRationale(NOTIF) ? "no" : "ask";
+    return nm != null && nm.areNotificationsEnabled() ? "ok" : "no";
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+    super.onRequestPermissionsResult(code, perms, results);
+    if (code == 5) js("window.ifNotif&&ifNotif('" + notifState() + "')");
+  }
+
+  /* Funzioni usate dalla pagina dell'app */
+  class Bridge {
+    @JavascriptInterface
+    public String notif() {
+      return notifState();
+    }
+
+    @JavascriptInterface
+    public void askNotif() {
+      runOnUiThread(() -> {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(NOTIF) != PackageManager.PERMISSION_GRANTED) {
+          Status.prefs(MainActivity.this).edit().putBoolean("asked", true).apply();
+          requestPermissions(new String[] {NOTIF}, 5);
+        } else {
+          js("window.ifNotif&&ifNotif('" + notifState() + "')");
+        }
+      });
+    }
+
+    @JavascriptInterface
+    public void openNotifSettings() {
+      runOnUiThread(() -> {
+        try {
+          Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+          i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+          startActivity(i);
+        } catch (Exception e) { }
+      });
+    }
+
+    @JavascriptInterface
+    public void setStatus(String json) {
+      Status.save(getApplicationContext(), json);
+    }
+
+    @JavascriptInterface
+    public void testNotify() {
+      Status.test(getApplicationContext());
+    }
+
+    @JavascriptInterface
+    public void wipe() {
+      Status.wipe(getApplicationContext());
+    }
   }
 
   @Override
