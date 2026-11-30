@@ -1,5 +1,5 @@
 {
-const APPV='1.1';
+const APPV='1.2';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,15 +19,26 @@ const KCAL_KG=7700;
 
 /* ---------- dati ---------- */
 let P=store.get('if-prof',null);if(!P||typeof P!=='object')P={};
-P={sex:'',eta:'',alt:'',peso:'',bf:'',bmr:'',pal:'',goal:'perdere',target:'',rate:0.5,eat:true,...P};
+P={sex:'',eta:'',alt:'',peso:'',bf:'',bmr:'',pal:'',goal:'perdere',target:'',rate:0.5,eat:true,useplan:true,...P};
 let LOG=store.get('if-log',{});if(!LOG||typeof LOG!=='object')LOG={};
 let W=store.get('if-w',{});if(!W||typeof W!=='object')W={};
 let CF=store.get('if-cf',[]);if(!Array.isArray(CF))CF=[];
 let REC=store.get('if-rec',[]);if(!Array.isArray(REC))REC=[];
+let PLAN=store.get('if-plan',null);if(!PLAN||!Array.isArray(PLAN.meals)||!PLAN.meals.length)PLAN=null;
 let MEAS;
 const saveP=()=>{store.set('if-prof',P);MEAS=undefined};
 const saveLog=()=>{store.set('if-log',LOG);MEAS=undefined};
 const saveW=()=>{store.set('if-w',W);MEAS=undefined};
+const savePlan=()=>{store.set('if-plan',PLAN);MEAS=undefined};
+/* piano del nutrizionista: calorie e macro di un giorno = somma dei pasti, ogni pasto alla media delle sue opzioni */
+const itSum=(its,k)=>its.reduce((s,x)=>s+num(x[k]),0);
+function planDay(){
+  const o={kcal:0,p:0,c:0,f:0};if(!PLAN)return o;
+  PLAN.meals.forEach(m=>{const n=m.opts.length||1;['kcal','p','c','f'].forEach(k=>{o[k]+=m.opts.reduce((s,op)=>s+itSum(op.items,k),0)/n})});
+  return o;
+}
+const planKcal=()=>PLAN?(num(PLAN.kd)>0?num(PLAN.kd):planDay().kcal):0;
+const planOn=()=>!!(PLAN&&P.useplan!==false&&planKcal()>0);
 /* consumo misurato, ricalcolato solo quando cambiano i dati */
 const meas=()=>MEAS===undefined?(MEAS=measured()):MEAS;
 const day=d=>{if(!LOG[d])LOG[d]={f:[],a:[]};LOG[d].f=LOG[d].f||[];LOG[d].a=LOG[d].a||[];return LOG[d]};
@@ -59,6 +70,11 @@ function plan(w,d,base){
   w=w||weightAt(today());
   const m=meas(),b=bmr(w),g=goal();
   const tdee=(base!=null?base:d?baseExp(d,w):b*num(P.pal))*(m?m.factor:1);
+  if(planOn()){
+    const pk=planKcal(),dr=(pk-tdee)*7/KCAL_KG,nt=[['ok',`Il budget è quello del piano del tuo nutrizionista: ${it(r0(pk))} kcal al giorno. Con il tuo consumo stimato vuol dire circa ${dr>0?'+':''}${it(dr,2)} kg a settimana.`]];
+    if(minor())nt.push(['warn','Hai meno di 18 anni: segui il piano con il tuo nutrizionista o il tuo medico.']);
+    return {bmr:b,tdee,budget:pk,rate:Math.abs(dr),notes:nt,goal:g,measured:!!m,fromPlan:true};
+  }
   let rate=g==='mantenere'?0:num(P.rate)||0.5;
   const notes=[];
   if(minor())notes.push(['warn','Hai meno di 18 anni: l\'app non calcola diete dimagranti. Il budget è quello per mantenere il peso. Per cambiare peso parlane con il medico.']);
@@ -98,6 +114,7 @@ const macro=(d,k)=>peek(d).f.reduce((s,x)=>s+num(x[k]),0);
 const hasFood=d=>peek(d).f.length>0;
 function dayBudget(d){const p=plan(weightAt(d),d);return p.budget+(P.eat?exKcal(d):0)}
 function macroTargets(budget,w){
+  if(planOn()){const pd0=planDay();if(pd0.kcal>=planKcal()*0.7)return {p:r0(pd0.p),c:r0(pd0.c),f:r0(pd0.f)}}
   const h=hM(),ref=bmi(w)>30?25*h*h:w;
   const prot=r0(ref*(goal()==='perdere'?1.8:1.6));
   const fat=r0(Math.max(0.28*budget/9,0.6*ref));
@@ -253,7 +270,8 @@ function renderDieta(){
   $('#meals').innerHTML=MEALS.map(([k,l])=>{
     const items=d.f.filter(x=>(x.meal||'spuntino')===k),tot=items.reduce((s,x)=>s+num(x.kcal),0);
     return `<div class="meal"><div class="mhead"><h3>${l}</h3><span>${tot?it(r0(tot))+' kcal':''}</span></div><div class="mlist">
-      ${items.map(x=>`<div class="row" data-id="${esc(x.id)}"><span class="nm">${esc(x.name)}${x.src==='ai'?'<span class="ai">AI</span>':''}<small>${it(num(x.g))} g · P ${r0(num(x.p))} · C ${r0(num(x.c))} · G ${r0(num(x.f))}</small></span><span class="kc">${it(r0(num(x.kcal)))} kcal</span><button type="button" class="del" data-del-food aria-label="Togli ${esc(x.name)}">×</button></div>`).join('')}
+      ${items.map(x=>`<div class="row" data-id="${esc(x.id)}"><span class="nm">${esc(x.name)}${x.src==='ai'?'<span class="ai">AI</span>':x.src==='plan'?'<span class="ai">PIANO</span>':''}<small>${it(num(x.g))} g · P ${r0(num(x.p))} · C ${r0(num(x.c))} · G ${r0(num(x.f))}</small></span><span class="kc">${it(r0(num(x.kcal)))} kcal</span><button type="button" class="del" data-del-food aria-label="Togli ${esc(x.name)}">×</button></div>`).join('')}
+      ${planSlot(k).length?`<button type="button" class="add plan" data-plan-slot="${k}">+ Dal piano del nutrizionista</button>`:''}
       <button type="button" class="add" data-add-meal="${k}">+ Aggiungi a ${l.toLowerCase()}</button></div></div>`;
   }).join('');
 }
@@ -398,25 +416,38 @@ async function models(){
   try{const r=await fetchT(API+'models?pageSize=200',{headers:{'x-goog-api-key':getKey()}},15000);
     if(r.status===400||r.status===401||r.status===403){const e=new Error('key');throw e}
     const j=await r.json();list=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(n=>/^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(n));
-  }catch(e){if(e.message==='key')throw e}
+  }catch(e){if(e.message==='key')throw e;if(!inApp()){const x=new Error('rete');x.status='rete';throw x}}
   list=[...new Set([store.get('if-okmodel',''),'gemini-2.5-flash-lite','gemini-2.5-flash',...list])].filter(Boolean);
   store.set('if-models',list);return list;
 }
 function thinkCfg(m){const v=parseFloat((String(m).match(/^gemini-(\d+(?:\.\d+)?)/)||[])[1]||'0');if(v>=2.5&&v<3)return {thinkingBudget:0};if(v>=3)return {thinkingLevel:'low'};return null}
-async function askGemini(prompt){
-  const list=await models(),dl=Date.now()+30000;let last=null;
+async function askGemini(prompt,o={}){
+  let list=await models();const dl=Date.now()+(o.total||30000);let last=null;
+  /* per leggere documenti lunghi preferisco i modelli flash completi ai lite */
+  if(o.strong)list=[...list.filter(m=>!/lite/.test(m)),...list.filter(m=>/lite/.test(m))];
   for(const m of list.slice(0,5)){
     const left=dl-Date.now();if(left<2500)break;
     try{
-      const call=th=>fetchT(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.2,maxOutputTokens:2048,...(th?{thinkingConfig:th}:{})}})},Math.min(left,15000));
+      const call=th=>fetchT(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:JSON.stringify({contents:[{parts:[...(o.parts||[]),{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.2,maxOutputTokens:o.max||2048,...(th?{thinkingConfig:th}:{})}})},Math.min(left,o.per||15000));
       let r=await call(thinkCfg(m));
       if(r.status===400&&thinkCfg(m)){const t=await r.clone().text();if(/think/i.test(t))r=await call(null)}
-      if(r.ok){const j=await r.json();const t=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');if(t){store.set('if-okmodel',m);return t}last='vuota';continue}
+      if(r.ok){const j=await r.json();const cd=j.candidates&&j.candidates[0];const t=((cd&&cd.content&&cd.content.parts)||[]).map(p=>p.text||'').join('');if(cd&&cd.finishReason==='MAX_TOKENS'){last='lungo';continue}if(t){store.set('if-okmodel',m);return t}last='vuota';continue}
+      if(r.status===404){store.set('if-models',list.filter(x=>x!==m));last=404;continue}
       last=r.status;if(r.status===400||r.status===401||r.status===403){const t=await r.text();if(/api key|api_key|permission/i.test(t)||r.status!==400)throw new Error('key')}
       if(r.status===429||r.status===503)await new Promise(res=>setTimeout(res,700));
     }catch(e){if(e.message==='key')throw e;last=e.name==='AbortError'?'timeout':'rete'}
   }
   const e=new Error('ai');e.status=last;throw e;
+}
+/* il motivo preciso per cui l'AI non ha risposto */
+const inApp=()=>location.hostname==='appassets.androidplatform.net';
+function aiErr(e,generic){
+  if(e.message==='key')return 'La chiave Gemini non è valida: ricopiala da aistudio.google.com nelle impostazioni.';
+  if(e.status===429)return 'Hai superato il limite gratuito di Google per ora: riprova tra qualche minuto.';
+  if(e.status==='rete'||e.status==null&&e.message==='rete')return inApp()?'Non riesco a raggiungere Google: controlla la connessione a internet.':'Questa è l\'anteprima: da qui l\'AI non può collegarsi a Google. Funziona nell\'app installata.';
+  if(e.status==='timeout')return 'Google ci sta mettendo troppo: riprova tra poco.';
+  if(e.status==='lungo')return 'La risposta era troppo lunga. Prova con meno pagine alla volta.';
+  return generic+(e.status?` (codice ${e.status})`:'');
 }
 const aiPrompt=t=>`Sei un nutrizionista. Stima calorie e macronutrienti di quello che ho mangiato, scritto qui sotto.
 COSA HO MANGIATO: ${t}
@@ -441,7 +472,7 @@ $('#aigo').addEventListener('click',()=>{
       $('#aist').textContent=`Stima pronta in ${Math.round((Date.now()-t0)/1000)} s. Controlla i grammi: le calorie si aggiornano da sole.`;
       renderAi();
     }catch(e){
-      $('#aist').textContent=e.message==='key'?'La chiave Gemini non funziona: controllala nelle impostazioni.':e.status===429?'Hai superato il limite gratuito di Google per ora: riprova tra qualche minuto.':e.status==='rete'?'Non riesco a raggiungere Google: controlla la connessione.':'Non sono riuscito a fare la stima. Riprova, magari descrivendo meglio le quantità.';
+      $('#aist').textContent=aiErr(e,'Non sono riuscito a fare la stima. Riprova, magari descrivendo meglio le quantità.');
     }finally{b.disabled=false;b.textContent='Stima con l\'AI'}
   });
 });
@@ -610,7 +641,7 @@ function segSet(sel,v){$$(sel+' button').forEach(b=>b.setAttribute('aria-pressed
 function fillSettings(){
   const f=$('#pform');['eta','alt','peso','bf','bmr'].forEach(k=>{f[k].value=P[k]??''});
   $('#gform').target.value=P.target??'';segSet('#psex',P.sex);segSet('#ppal',P.pal);segSet('#pgoal',P.goal);segSet('#prate',P.rate);
-  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();fillRes();
+  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();
 }
 const LIM={eta:[14,100],alt:[120,230],peso:[30,300],bf:[3,60],bmr:[800,4000],target:[35,250]};
 function onField(e){
@@ -627,7 +658,7 @@ $('#pgoal').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if
 $('#prate').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){P.rate=num(b.dataset.v);saveP();segSet('#prate',P.rate);fillRes()}});
 $('#peat').addEventListener('change',e=>{P.eat=e.target.checked;saveP()});
 function fillRes(){
-  const g=P.goal;$('#rtarget').hidden=g==='mantenere';$('#rrate').hidden=g==='mantenere';
+  const g=P.goal;$('#rtarget').hidden=g==='mantenere';$('#rrate').hidden=g==='mantenere'||planOn();
   $$('#prate button').forEach(b=>{b.firstChild.textContent=b.dataset.v.replace('.',',')+' kg'});
   const el=$('#pres');
   if(!ready()){el.innerHTML='<div class="note">Inserisci sesso, età, altezza, peso e attività: qui vedrai metabolismo, consumo giornaliero e budget.</div>';return}
@@ -638,14 +669,23 @@ function fillRes(){
     <div><span>Indice di massa corporea</span><b>${it(b,1)}</b><small>${cat}</small></div>
     <div><span>Metabolismo basale</span><b>${it(r0(bi.v))}</b><small>kcal · ${bi.f}</small></div>
     <div><span>Consumo giornaliero</span><b>${it(r0(p.tdee))}</b><small>kcal, senza allenamenti${p.measured?' · misurato sui tuoi dati':''}${pr.h.useSteps?` · con i tuoi ${it(r0(pr.h.steps))} passi medi`:''}</small></div>
-    <div><span>Budget giornaliero</span><b>${it(r0(p.budget))}</b><small>kcal${P.eat?' + quelle degli allenamenti':''}</small></div>
+    <div><span>Budget giornaliero</span><b>${it(r0(p.budget))}</b><small>kcal${p.fromPlan?' · dal piano del nutrizionista':''}${P.eat?' + quelle degli allenamenti':''}</small></div>
     <div class="wide"><span>Macronutrienti consigliati al giorno</span><b>${mt.p} g · ${mt.c} g · ${mt.f} g</b><small>proteine · carboidrati · grassi</small></div>
     ${p.goal!=='mantenere'&&targetW()?`<div class="wide"><span>Obiettivo ${it(targetW(),1)} kg, rispettando il budget</span><b>${eta!=null?etaTxt(eta):'oltre 2 anni'}</b><small>${eta!=null?'tra circa '+durTxt(eta):''}${pr.m?' · stima corretta con il tuo consumo misurato':''}</small></div>`:''}
   </div>${p.notes.map(([c,t])=>`<div class="note ${c}">${esc(t)}</div>`).join('')}`;
 }
-$('#pkeysave').addEventListener('click',()=>{const k=$('#pkey').value.trim();store.set('if-key',k);store.set('if-models',null);$('#pkeymsg').textContent=k?'Chiave salvata su questo telefono.':'Chiave rimossa.'});
+$('#pkeysave').addEventListener('click',async()=>{
+  const k=$('#pkey').value.trim(),msg=$('#pkeymsg');store.set('if-key',k);store.set('if-models',null);
+  if(!k){msg.textContent='Chiave rimossa.';return}
+  msg.textContent='Chiave salvata. La provo…';
+  try{
+    const r=await fetchT(API+'models?pageSize=200',{headers:{'x-goog-api-key':k}},15000);
+    if(r.ok){const j=await r.json();const n=(j.models||[]).filter(m=>/flash/.test(m.name)).length;msg.textContent=`La chiave funziona ✓ Google risponde${n?` con ${n} modelli Gemini disponibili`:''}.`}
+    else msg.textContent=r.status===400||r.status===401||r.status===403?'Google rifiuta questa chiave: controlla di averla copiata tutta, senza spazi.':`Google ha risposto con un errore (codice ${r.status}). Riprova più tardi.`;
+  }catch(e){msg.textContent=inApp()?'Non riesco a raggiungere Google: controlla la connessione a internet.':'Chiave salvata. Questa è l\'anteprima: da qui non posso collegarmi a Google per provarla, nell\'app installata sì.'}
+});
 /* backup */
-const KEYS=['if-prof','if-log','if-w','if-cf','if-rec','if-lastact','if-range'];
+const KEYS=['if-prof','if-log','if-w','if-cf','if-rec','if-lastact','if-range','if-plan'];
 $('#bexp').addEventListener('click',async()=>{
   const data={app:'InForma',v:1,data:Object.fromEntries(KEYS.map(k=>[k,store.get(k,null)]))};const txt=JSON.stringify(data);
   try{await navigator.clipboard.writeText(txt);toast('Backup copiato: incollalo in una nota o in una chat')}
@@ -662,6 +702,139 @@ $('#bwipe').addEventListener('click',e=>{
   const b=e.currentTarget;
   if(Date.now()-wipeArm>5000){wipeArm=Date.now();b.querySelector('span').textContent='Tocca di nuovo per confermare: non si può annullare';return}
   try{localStorage.clear()}catch(err){}location.replace(location.href.split('#')[0]);
+});
+
+/* ---------- piano del nutrizionista ---------- */
+const SLOTS={colazione:'Colazione',pranzo:'Pranzo',cena:'Cena',spuntino:'Spuntino'};
+const planSlot=k=>PLAN?PLAN.meals.map((m,i)=>[m,i]).filter(([m])=>m.slot===k):[];
+const optKcal=op=>itSum(op.items,'kcal');
+const gTxt=x=>x.q?`${esc(x.q)}${num(x.g)>0&&!/\d\s*g\b/.test(x.q)?` (${it(num(x.g))} g)`:''}`:`${it(num(x.g))} g`;
+function renderPlanBox(){
+  const el=$('#planbox');
+  if(!PLAN){
+    el.innerHTML=`<div class="frow col"><span>Hai una dieta del nutrizionista? <small>Caricala con una foto, un PDF o il testo: l'app la trasforma in un piano flessibile con alternative equivalenti, puoi segnare i pasti con un tocco e il budget diventa quello del tuo nutrizionista.</small></span><button type="button" class="btn-main violet" data-plan-imp>Carica il piano</button></div>`;
+    return;
+  }
+  const pd0=planDay(),nOpt=PLAN.meals.reduce((s,m)=>s+m.opts.length,0);
+  el.innerHTML=`<div class="res"><div><span>Calorie del piano</span><b>${it(r0(planKcal()))}</b><small>kcal al giorno${num(PLAN.kd)>0?' · indicate dal nutrizionista':' · calcolate'}</small></div><div><span>Pasti</span><b>${PLAN.meals.length}</b><small>${nOpt} opzioni in tutto</small></div><div class="wide"><span>Macronutrienti del piano al giorno</span><b>${r0(pd0.p)} g · ${r0(pd0.c)} g · ${r0(pd0.f)} g</b><small>proteine · carboidrati · grassi</small></div></div>
+    <div class="frow"><span>Usa le calorie del piano come budget <small>al posto di quelle calcolate dall'app</small></span><label class="sw"><input type="checkbox" id="puseplan"${P.useplan!==false?' checked':''}><span></span></label></div>
+    <button type="button" class="st-row" data-plan-view><b>Vedi il piano</b><span>Tutti i pasti, le opzioni e le alternative</span></button>
+    <button type="button" class="st-row" data-plan-imp><b>Carica un piano nuovo</b><span>Sostituisce quello attuale</span></button>
+    <button type="button" class="st-row danger" id="plandel"><b>Togli il piano</b><span>Il diario resta com'è</span></button>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='puseplan'){P.useplan=e.target.checked;saveP();fillRes()}});
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-plan-imp]'))openPlanImp();
+  else if(e.target.closest('[data-plan-view]'))openPlan(null);
+  else if(e.target.closest('#plandel')){const old=PLAN;PLAN=null;savePlan();renderPlanBox();fillRes();toast('Piano tolto',()=>{PLAN=old;savePlan();renderPlanBox();fillRes()})}
+  else{const b=e.target.closest('[data-plan-slot]');if(b){addMeal=b.dataset.planSlot;openPlan(b.dataset.planSlot)}}
+});
+/* scelta dei file */
+let planFiles=[];
+function openPlanImp(){planFiles=[];$('#plantxt').value='';$('#planst').textContent='';renderPFiles();openLayer($('#sh-planimp'))}
+$('#planpick').addEventListener('click',()=>{const f=$('#planfile');f.value='';f.click()});
+function renderPFiles(){$('#pfiles').innerHTML=planFiles.map((f,i)=>`<span><em>${f.mime==='application/pdf'?'PDF':'Foto'} · ${esc(f.name)}</em><button type="button" data-pf="${i}" aria-label="Togli ${esc(f.name)}">×</button></span>`).join('')}
+$('#pfiles').addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){planFiles.splice(+b.dataset.pf,1);renderPFiles()}});
+const readB64=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(file)});
+/* le foto del telefono sono enormi: le riduco a 2000 px, abbastanza per leggere ogni riga */
+function shrink(file){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{try{const s=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.85).split(',')[1])}catch(err){rej(err)}};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u;
+  });
+}
+$('#planfile').addEventListener('change',async e=>{
+  const fs=[...e.target.files];if(!fs.length)return;$('#planst').textContent='Preparo i file…';
+  for(const f of fs){
+    try{
+      const pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+      if(pdf){if(f.size>15e6){toast(`${f.name} è troppo grande (massimo 15 MB)`);continue}planFiles.push({name:f.name,mime:'application/pdf',data:await readB64(f)})}
+      else{let d;try{d=await shrink(f)}catch(err){d=null}planFiles.push(d?{name:f.name||'foto',mime:'image/jpeg',data:d}:{name:f.name||'foto',mime:f.type||'image/jpeg',data:await readB64(f)})}
+    }catch(err){toast(`Non riesco a leggere ${f.name}`)}
+  }
+  $('#planst').textContent='';renderPFiles();
+});
+const planPrompt=txt=>`Sei un dietista. Ti do la scheda alimentare preparata da un nutrizionista per una persona${txt?' (testo qui sotto)':' (nelle immagini o nel PDF allegati)'}. Trasformala in un piano strutturato e flessibile.
+${txt?'SCHEDA:\n'+txt+'\n':''}
+REGOLE
+1. Rispetta la scheda: stessi alimenti, stesse quantità, stessi pasti. Non inventare pasti o alimenti che non ci sono e non cambiare le grammature.
+2. Ogni pasto ha uno "slot" tra: colazione, pranzo, cena, spuntino (spuntini di metà mattina, merende e dopocena sono "spuntino"). "nome" è il nome del pasto come nella scheda.
+3. Se la scheda cambia giorno per giorno, ogni giorno diventa un'opzione di quel pasto con il nome del giorno (es. "Lunedì"). Se propone menu alternativi (A/B, opzione 1/2), ogni menu è un'opzione. Se è un solo menu fisso, una sola opzione.
+4. Quando la scheda dice "in alternativa", "oppure", "a scelta tra", il primo alimento è la voce e gli altri vanno in "alt" con le quantità della scheda e "ai":false.
+5. Poi rendi il piano più vario: per ogni voce principale (non per condimenti, sale, spezie, acqua, caffè) aggiungi in "alt" fino a 3 alternative equivalenti dello stesso gruppo alimentare, con grammi ricalcolati per avere calorie e macronutrienti simili, con "ai":true. Esempi: pasta 80 g -> riso 80 g, pane 100 g; petto di pollo 150 g -> tacchino 150 g, merluzzo 200 g; yogurt greco 170 g -> fiocchi di latte 150 g. Scegli alimenti comuni in Italia e adatti a quel pasto. Al massimo 5 alternative per voce.
+6. Ogni voce e ogni alternativa ha "g" (peso in grammi come indicato nella scheda: crudo se la scheda indica il crudo) e kcal, proteine (p), carboidrati (c), grassi (f) calcolati per quella quantità con le tabelle CREA o USDA. Se la scheda usa unità come "1 vasetto", "2 fette", "1 cucchiaio", metti la dicitura in "q" e stima i grammi in "g".
+7. "kcal_dichiarate": le calorie giornaliere scritte nella scheda, se ci sono; altrimenti 0.
+8. "note": le indicazioni generali della scheda (acqua, condimenti del giorno, cotture, cose da evitare), in frasi brevi. Massimo 8.
+9. Nomi in italiano, brevi. Arrotonda kcal all'unità e i macronutrienti a 1 decimale.
+Se nei file non c'è una scheda alimentare, rispondi {"errore":"non è una scheda alimentare"}.
+Rispondi SOLO con JSON valido:
+{"kcal_dichiarate":0,"note":[""],"pasti":[{"slot":"colazione","nome":"Colazione","opzioni":[{"nome":"Opzione unica","voci":[{"nome":"","q":"","g":0,"kcal":0,"p":0,"c":0,"f":0,"alt":[{"nome":"","q":"","g":0,"kcal":0,"p":0,"c":0,"f":0,"ai":true}]}]}]}]}`;
+function cleanItem(x){return {n:String(x.nome||'').trim(),q:String(x.q||'').trim(),g:num(x.g),kcal:num(x.kcal),p:num(x.p),c:num(x.c),f:num(x.f)}}
+function parsePlan(j){
+  const meals=(Array.isArray(j.pasti)?j.pasti:[]).map(m=>({
+    slot:SLOTS[norm(m.slot)]?norm(m.slot):'spuntino',name:String(m.nome||SLOTS[norm(m.slot)]||'Pasto').trim(),
+    opts:(Array.isArray(m.opzioni)?m.opzioni:[]).map((o,oi)=>({name:String(o.nome||`Opzione ${oi+1}`).trim(),
+      items:(Array.isArray(o.voci)?o.voci:[]).map(v=>({...cleanItem(v),alt:(Array.isArray(v.alt)?v.alt:[]).map(a=>({...cleanItem(a),ai:a.ai!==false})).filter(a=>a.n).slice(0,5)})).filter(v=>v.n)
+    })).filter(o=>o.items.length)
+  })).filter(m=>m.opts.length);
+  return {at:today(),kd:num(j.kcal_dichiarate),notes:(Array.isArray(j.note)?j.note:[]).map(String).filter(Boolean).slice(0,8),meals};
+}
+$('#plango').addEventListener('click',()=>{
+  const txt=$('#plantxt').value.trim();
+  if(!planFiles.length&&!txt){$('#planst').textContent='Scegli le foto o il PDF della scheda, oppure incolla il testo.';return}
+  if(!getKey()){$('#planst').textContent='Serve la chiave Gemini: inseriscila nelle impostazioni, sezione «Intelligenza artificiale».';return}
+  const size=planFiles.reduce((s,f)=>s+f.data.length,0);
+  if(size>19e6){$('#planst').textContent='I file sono troppo pesanti tutti insieme: togline qualcuno.';return}
+  needAi(async()=>{
+    const b=$('#plango');b.disabled=true;b.textContent='Sto leggendo la scheda…';$('#planst').textContent='Può volerci fino a un minuto.';
+    const t0=Date.now();
+    try{
+      const parts=planFiles.map(f=>({inline_data:{mime_type:f.mime,data:f.data}}));
+      const out=await askGemini(planPrompt(txt),{parts,max:32000,total:170000,per:120000,strong:true});
+      const j=JSON.parse(out.slice(out.indexOf('{'),out.lastIndexOf('}')+1));
+      if(j.errore&&!j.pasti){$('#planst').textContent='Nei file non trovo una scheda alimentare. Prova con una foto più nitida e dritta.';return}
+      const np=parsePlan(j);
+      if(!np.meals.length)throw new Error('vuoto');
+      const old=PLAN;PLAN=np;P.useplan=true;savePlan();saveP();planFiles=[];
+      closeLayers(1);renderPlanBox();fillRes();render();
+      setTimeout(()=>openPlan(null),80);
+      toast(`Piano letto in ${Math.round((Date.now()-t0)/1000)} s: ${np.meals.length} pasti, ${it(r0(planKcal()))} kcal`,()=>{PLAN=old;savePlan();renderPlanBox();fillRes();render()});
+    }catch(e){
+      $('#planst').textContent=e instanceof SyntaxError||e.message==='vuoto'?'Non sono riuscito a leggere bene la scheda. Riprova con foto più nitide, una pagina per foto.':aiErr(e,'Non sono riuscito a leggere la scheda. Riprova.');
+    }finally{b.disabled=false;b.textContent='Leggi il piano con l\'AI'}
+  });
+});
+/* vista del piano: tutto (dalle impostazioni) o un pasto (dalla Dieta), con le alternative da scegliere */
+let planSel={},planOnly=null;
+function openPlan(slot){planOnly=slot;planSel={};renderPlan();openLayer($('#sh-plan'));$('#sh-plan .sbox').scrollTop=0}
+function pick(mi,oi,ii){const it0=PLAN.meals[mi].opts[oi].items[ii],k=planSel[`${mi}-${oi}-${ii}`];return k>=0&&it0.alt[k]?it0.alt[k]:it0}
+function renderPlan(){
+  if(!PLAN){closeLayers(1);return}
+  const ms=PLAN.meals.map((m,i)=>[m,i]).filter(([m])=>!planOnly||m.slot===planOnly);
+  $('#plan-t').textContent=planOnly?`${SLOTS[planOnly]} dal piano`:'Il tuo piano';
+  const anyAi=ms.some(([m])=>m.opts.some(o=>o.items.some(x=>x.alt.some(a=>a.ai))));
+  let h='';
+  if(!planOnly)h+=`<div class="qtot"><span><b>${it(r0(planKcal()))}</b> kcal al giorno</span><span>caricato il ${pd(PLAN.at).toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</span></div>${PLAN.notes.length?`<ul class="pnotes">${PLAN.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}`;
+  if(anyAi)h+=`<p class="plegend">Tocca un'alternativa per cambiarla. Quelle con ≈ le ha proposte l'AI con calorie simili: le altre sono del tuo nutrizionista.</p>`;
+  h+=ms.map(([m,mi])=>`${!planOnly||ms.length>1?`<div class="pmeal">${esc(m.name)}</div>`:''}${m.opts.map((o,oi)=>{
+    const its=o.items.map((x,ii)=>pick(mi,oi,ii)),kc=itSum(its,'kcal');
+    return `<div class="popt"><div class="ph"><b>${m.opts.length>1?esc(o.name):esc(m.name)}</b><span>${it(r0(kc))} kcal</span></div>
+      ${o.items.map((x,ii)=>{const s=pick(mi,oi,ii),k=planSel[`${mi}-${oi}-${ii}`]??-1;return `<div class="pit"><div><b>${esc(s.n)}</b><small>${gTxt(s)} · ${it(r0(s.kcal))} kcal</small></div>${x.alt.length?`<div class="palts">${[x,...x.alt].map((a,ai)=>`<button type="button" data-alt="${mi}:${oi}:${ii}:${ai-1}" aria-pressed="${ai-1===k}">${a.ai&&ai?'≈ ':''}${esc(a.n)} ${a.q?esc(a.q):it(num(a.g))+' g'}</button>`).join('')}</div>`:''}</div>`}).join('')}
+      <button type="button" class="btn-main" data-plan-log="${mi}-${oi}">Segna nel diario${planOnly?'':` (${SLOTS[m.slot].toLowerCase()})`}</button></div>`}).join('')}`).join('');
+  $('#planview').innerHTML=h;
+}
+$('#planview').addEventListener('click',e=>{
+  const a=e.target.closest('[data-alt]');
+  if(a){const [mi,oi,ii,k]=a.dataset.alt.split(':').map(Number);planSel[`${mi}-${oi}-${ii}`]=k;const y=$('#sh-plan .sbox').scrollTop;renderPlan();$('#sh-plan .sbox').scrollTop=y;return}
+  const l=e.target.closest('[data-plan-log]');
+  if(l){
+    const [mi,oi]=l.dataset.planLog.split('-').map(Number),m=PLAN.meals[mi],o=m.opts[oi];
+    const meal=planOnly||m.slot,d=day(cur),added=o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return addFood(meal,{name:s.n,g:s.g,kcal:s.kcal,p:s.p,c:s.c,f:s.f,src:'plan'})});
+    const kc=added.reduce((s,x)=>s+num(x.kcal),0);
+    closeLayers(1);render();
+    toast(`${m.opts.length>1?o.name:m.name}: ${it(r0(kc))} kcal nel diario`,()=>{d.f=d.f.filter(x=>!added.includes(x));saveLog();render()});
+  }
 });
 
 /* ---------- avvio ---------- */
