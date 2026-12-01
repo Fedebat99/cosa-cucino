@@ -1,5 +1,5 @@
 {
-const APPV='1.3';
+const APPV='1.4';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -361,6 +361,7 @@ function renderAllen(){
     ${n&&ready()?`<div class="kv"><span>Distanza</span><b>${it(stepsKm(n),1)} km</b></div><div class="kv"><span>Calorie in più</span><b>+${it(r0(stepKcal(cur)))} kcal</b></div>`:`<p class="hint">Tutti i passi della giornata, anche al lavoro: li trovi nel contapassi del telefono o dello smartwatch.</p>`}
     </div>
     <form class="srow2 full" id="stepsf" autocomplete="off"><input type="number" id="stepsv" inputmode="numeric" min="0" max="100000" step="1" placeholder="Passi di oggi, es. 12000" value="${n||''}" aria-label="Passi del giorno"><button type="submit">${n?'Aggiorna':'Salva'}</button></form>
+    ${stepsAutoRow()}
     ${n?`<p class="hint full">Il budget di questo giorno usa i tuoi passi al posto del livello di attività della scheda. Se il contapassi conta anche i passi di un allenamento segnato qui sotto, togli quell'allenamento o i suoi passi.</p>`:''}`;
   if(entering('#v-allenamenti'))countUp($('#stepsb'));
   $('#aday').textContent=d.a.length?`${it(r0(tot))} kcal · ${it(mins)} min`:'';
@@ -369,8 +370,8 @@ function renderAllen(){
 document.addEventListener('submit',e=>{
   if(e.target.id!=='stepsf')return;e.preventDefault();
   const v=Math.round(num($('#stepsv').value));if(v<0||v>100000){$('#stepsv').focus();return}
-  const dd=day(cur),prev=dd.steps;if(v>0)dd.steps=v;else delete dd.steps;saveLog();render();if(v>0)burst($('#stepsb .ring'),['#3A86FF','#8fb8ff','#2FBF71']);
-  toast(v?`Passi salvati: ${it(v)}${ready()?` · +${it(r0(stepKcal(cur)))} kcal`:''}`:'Passi tolti',()=>{if(prev)dd.steps=prev;else delete dd.steps;saveLog();render()});
+  const dd=day(cur),prev=dd.steps,prevS=dd.stepsSrc;if(v>0){dd.steps=v;dd.stepsSrc='man'}else{delete dd.steps;delete dd.stepsSrc}saveLog();render();if(v>0)burst($('#stepsb .ring'),['#3A86FF','#8fb8ff','#2FBF71']);
+  toast(v?`Passi salvati: ${it(v)}${ready()?` · +${it(r0(stepKcal(cur)))} kcal`:''}`:'Passi tolti',()=>{if(prev)dd.steps=prev;else delete dd.steps;if(prevS)dd.stepsSrc=prevS;else delete dd.stepsSrc;saveLog();render()});
 });
 function render(){
   renderDaybars();
@@ -396,7 +397,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-add-meal]'
 function allFoods(){return [...CF.map(x=>[...x.slice(0,7),'I miei alimenti']),...window.IF_FOODS]}
 function openFood(){
   $('#food-t').textContent='Aggiungi a '+MEALS.find(m=>m[0]===addMeal)[1].toLowerCase();
-  $('#fq').value='';setMode('cerca');renderFoods();openLayer($('#sh-food'));
+  $('#fq').value='';setMode('cerca');renderFoods();openLayer($('#sh-food'));ccLoad();
 }
 function setMode(m){$$('#fmode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));$$('#sh-food [data-pane]').forEach(p=>p.hidden=p.dataset.pane!==m)}
 $('#fmode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)setMode(b.dataset.m)});
@@ -427,7 +428,7 @@ function openQty(){
   const por=[[x[6],x[5]],...[50,100,150,200].filter(g=>g!==x[5]).map(g=>[g+' g',g])];
   $('#qty-por').innerHTML=por.map(([l,g])=>`<button type="button" data-g="${g}">${esc(l)}${l.endsWith(' g')?'':` (${g} g)`}</button>`).join('');
   $('#qty-meal').innerHTML=MEALS.map(([k,l])=>`<option value="${k}"${k===addMeal?' selected':''}>${l}</option>`).join('');
-  qtyTot();openLayer($('#sh-qty'));
+  qtyTot();ccQtyRow();openLayer($('#sh-qty'));
 }
 function qtyTot(){const x=selF,g=num($('#qty-g').value),f=g/100;$('#qty-tot').innerHTML=`<span><b>${it(r0(x[1]*f))}</b> kcal</span><span>P ${it(x[2]*f,1)} g</span><span>C ${it(x[3]*f,1)} g</span><span>G ${it(x[4]*f,1)} g</span>`}
 $('#qty-g').addEventListener('input',qtyTot);
@@ -445,7 +446,8 @@ $('#qty-ok').addEventListener('click',()=>{
   const x=selF,g=num($('#qty-g').value);if(!(g>0)){$('#qty-g').focus();return}
   const f=g/100,meal=$('#qty-meal').value;
   addFood(meal,{name:x[0],g,kcal:x[1]*f,p:x[2]*f,c:x[3]*f,f:x[4]*f});
-  closeLayers(2);render();toast(`${x[0]}: ${it(r0(x[1]*f))} kcal`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
+  const cc=ccAfterAdd([{name:x[0],g,pieceG:pieceOf(x[0])}],!!($('#qty-use')&&$('#qty-use').checked));
+  closeLayers(2);render();toast(`${x[0]}: ${it(r0(x[1]*f))} kcal${cc}`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
 });
 $('#fnew').addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,g=num(f.g.value),k=num(f.k.value),name=f.n.value.trim();if(!name||!(g>0))return;
@@ -533,6 +535,7 @@ function renderAi(){
   $('#aires').innerHTML=`<div class="ares">${aiItems.map((x,i)=>`<div class="aitem" data-i="${i}"><span><b>${esc(x.name)}</b><small>${it(r0(x.kcal))} kcal · P ${it(x.p,1)} · C ${it(x.c,1)} · G ${it(x.f,1)}</small></span><label class="qin"><input type="number" inputmode="decimal" min="1" step="any" value="${r0(x.g)}" aria-label="Grammi di ${esc(x.name)}" data-ag><span>g</span></label><button type="button" class="del" data-adel aria-label="Togli ${esc(x.name)}">×</button></div>`).join('')}</div>
   <div class="qtot"><span><b>${it(r0(tot))}</b> kcal in tutto</span></div>
   <label class="mealsel">Pasto<select id="ai-meal">${MEALS.map(([k,l])=>`<option value="${k}"${k===addMeal?' selected':''}>${l}</option>`).join('')}</select></label>
+  ${ccOn()&&aiItems.some(x=>pantryOf(x.name))?`<label class="ccchk"><input type="checkbox" id="ai-use"${LK.use?' checked':''}><span><b>Togli dal magazzino di Cosa cucino</b><small>Nel magazzino: ${esc(aiItems.map(x=>pantryOf(x.name)).filter(Boolean).map(m=>m.n).join(', '))}</small></span></label>`:''}
   <button type="button" class="btn-main" id="aiadd">Aggiungi ${aiItems.length===1?'la voce':'tutte le '+aiItems.length+' voci'}</button>`;
 }
 $('#aires').addEventListener('input',e=>{
@@ -546,8 +549,9 @@ $('#aires').addEventListener('click',e=>{
   if(e.target.closest('#aiadd')){
     const meal=$('#ai-meal').value,tot=aiItems.reduce((s,x)=>s+x.kcal,0);
     aiItems.forEach(x=>addFood(meal,{name:x.name,g:x.g,kcal:x.kcal,p:x.p,c:x.c,f:x.f,src:'ai'}));
+    const cc=ccAfterAdd(aiItems.map(x=>({name:x.name,g:x.g})),!!($('#ai-use')&&$('#ai-use').checked));
     aiItems=[];$('#aires').innerHTML='';$('#aitxt').value='';$('#aist').textContent='';
-    closeLayers(1);render();toast(`Aggiunte ${it(r0(tot))} kcal`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
+    closeLayers(1);render();toast(`Aggiunte ${it(r0(tot))} kcal${cc}`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
   }
 });
 
@@ -702,6 +706,7 @@ function foldSums(){
   $('#fs-prof').textContent=ready()?`${P.sex==='m'?'Uomo':'Donna'} · ${it(num(P.eta))} anni · ${it(weightAt(today()),1)} kg · budget ${it(r0(plan(weightAt(today()),null,typBase(habits(),weightAt(today()))).budget))} kcal`:'Da compilare: serve per tutti i calcoli';
   $('#fs-notif').textContent=NT.on?`Attiva · ${NT.style==='testo'?'semplice':'due sfere'}`:'Spenta';
   $('#fs-ai').textContent=getKey()?'Chiave inserita':'Da configurare';
+  const fc=$('#fs-cc');if(fc)fc.textContent=!AND?'Nell\'app installata':CCD&&CCD.ok?'Collegata: magazzino e lista della spesa':'Da collegare';
 }
 $('#opengear').addEventListener('click',openSettings);
 document.addEventListener('click',e=>{if(e.target.closest('[data-sclose]'))closeLayers(1)});
@@ -709,7 +714,7 @@ function segSet(sel,v){$$(sel+' button').forEach(b=>b.setAttribute('aria-pressed
 function fillSettings(){
   const f=$('#pform');['eta','alt','peso','bf','bmr'].forEach(k=>{f[k].value=P[k]??''});
   $('#gform').target.value=P.target??'';segSet('#psex',P.sex);segSet('#ppal',P.pal);segSet('#pgoal',P.goal);segSet('#prate',P.rate);
-  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();renderNotif();renderLists();
+  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();renderNotif();renderLists();renderCC();
 }
 const LIM={eta:[14,100],alt:[120,230],peso:[30,300],bf:[3,60],bmr:[800,4000],target:[35,250]};
 function onField(e){
@@ -755,7 +760,7 @@ $('#pkeysave').addEventListener('click',async()=>{
   foldSums();
 });
 /* backup */
-const KEYS=['if-prof','if-log','if-w','if-cf','if-rec','if-lastact','if-range','if-plan','if-notif'];
+const KEYS=['if-prof','if-log','if-w','if-cf','if-rec','if-lastact','if-range','if-plan','if-notif','if-link'];
 document.addEventListener('click',async e=>{if(!e.target.closest('#bexp'))return;
   const data={app:'InForma',v:1,data:Object.fromEntries(KEYS.map(k=>[k,store.get(k,null)]))};const txt=JSON.stringify(data);
   try{await navigator.clipboard.writeText(txt);toast('Backup copiato: incollalo in una nota o in una chat')}
@@ -773,7 +778,8 @@ function todayStatus(){
   const t=today(),w=weightAt(t),m=meas(),f=m?m.factor:1,ok=ready();
   const base=ok?(hasSteps(t)?bmr(w)*PAL_SED:bmr(w)*num(P.pal))*f:0,stepK=ok?stepKcal(t)*f:0,ex=ok?exKcal(t):0;
   const now=new Date(),frac=(now.getHours()*60+now.getMinutes())/1440;
-  return {date:t,eaten:eaten(t),budget:ok?dayBudget(t):0,base,stepK,ex,steps:steps(t),burned:base*frac+stepK+ex,ready:ok};
+  return {date:t,eaten:eaten(t),budget:ok?dayBudget(t):0,base,stepK,ex,steps:steps(t),burned:base*frac+stepK+ex,ready:ok,
+    bmrF:ok?bmr(w)*f:0,pal:num(P.pal),kmStep:ok?stride()/1000:0,w,f,stepsMan:peek(t).stepsSrc==='man'};
 }
 let syncTm=null;
 function syncStatus(){
@@ -838,6 +844,7 @@ const RIC={
   paste:'<path fill-rule="evenodd" d="M8.5 3h7v2H19v16.5H5V5h3.5Zm1.5 1.5v2h4v-2Zm-2 7h8V13H8Zm0 3.5h8v1.5H8Z"/>',
   view:'<path fill-rule="evenodd" d="M12 5c5 0 8.6 4.2 9.6 7-1 2.8-4.6 7-9.6 7S3.4 14.8 2.4 12C3.4 9.2 7 5 12 5Zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/>',
   up:'<path d="M12 3 6 9.2h4V16h4V9.2h4Z"/><path d="M4 18h16v3H4Z"/>',
+  go:'<path d="M14 3.5h6.5V10h-2.2V7.3l-7.4 7.4-1.6-1.6 7.4-7.4H14Z"/><path d="M4 6h7v2.2H6.2v9.6h9.6V13H18v7H4Z"/>',
   del:'<path d="M9 2.8h6l1 1.7h4.2v2.6H3.8V4.5H8Zm-3.6 5.7h13.2l-1 13H6.4Z"/>'
 };
 const row=(ic,c,g,t,sub,attr,danger)=>`<button type="button" class="st-row st-link${danger?' danger':''}" ${attr}><span class="st-ic" style="--c:${c};--g:${g}" aria-hidden="true"><svg viewBox="0 0 24 24">${RIC[ic]}</svg></span><span class="st-txt"><b>${t}</b><span>${sub}</span></span>${CHEV}</button>`;
@@ -994,7 +1001,7 @@ $('#plango').addEventListener('click',()=>{
 });
 /* vista del piano: tutto (dalle impostazioni) o un pasto (dalla Dieta), con le alternative da scegliere */
 let planSel={},planOnly=null;
-function openPlan(slot){planOnly=slot;planSel={};renderPlan();openLayer($('#sh-plan'));$('#sh-plan .sbox').scrollTop=0}
+function openPlan(slot){planOnly=slot;planSel={};ccLoad();renderPlan();openLayer($('#sh-plan'));$('#sh-plan .sbox').scrollTop=0}
 function pick(mi,oi,ii){const it0=PLAN.meals[mi].opts[oi].items[ii],k=planSel[`${mi}-${oi}-${ii}`];return k>=0&&it0.alt[k]?it0.alt[k]:it0}
 function renderPlan(){
   if(!PLAN){closeLayers(1);return}
@@ -1007,29 +1014,168 @@ function renderPlan(){
   h+=ms.map(([m,mi])=>`${!planOnly||ms.length>1?`<div class="pmeal">${esc(m.name)}</div>`:''}${m.opts.map((o,oi)=>{
     const its=o.items.map((x,ii)=>pick(mi,oi,ii)),kc=itSum(its,'kcal');
     return `<div class="popt"><div class="ph"><b>${m.opts.length>1?esc(o.name):esc(m.name)}</b><span>${it(r0(kc))} kcal</span></div>
-      ${o.items.map((x,ii)=>{const s=pick(mi,oi,ii),k=planSel[`${mi}-${oi}-${ii}`]??-1;return `<div class="pit"><div><b>${esc(s.n)}</b><small>${gTxt(s)} · ${it(r0(s.kcal))} kcal</small></div>${x.alt.length?`<div class="palts">${[x,...x.alt].map((a,ai)=>`<button type="button" data-alt="${mi}:${oi}:${ii}:${ai-1}" aria-pressed="${ai-1===k}">${a.ai&&ai?'≈ ':''}${esc(a.n)} ${a.q?esc(a.q):it(num(a.g))+' g'}</button>`).join('')}</div>`:''}</div>`}).join('')}
-      <button type="button" class="btn-main" data-plan-log="${mi}-${oi}">Segna nel diario${planOnly?'':` (${SLOTS[m.slot].toLowerCase()})`}</button></div>`}).join('')}`).join('');
+      ${o.items.map((x,ii)=>{const s=pick(mi,oi,ii),k=planSel[`${mi}-${oi}-${ii}`]??-1,hv=ccOn()?missingOf([{name:s.n,g:s.g,q:s.q}]):null;return `<div class="pit"><div><b>${esc(s.n)}${hv?(hv.length?'<i class="have n">manca</i>':'<i class="have y">in casa</i>'):''}</b><small>${gTxt(s)} · ${it(r0(s.kcal))} kcal</small></div>${x.alt.length?`<div class="palts">${[x,...x.alt].map((a,ai)=>`<button type="button" data-alt="${mi}:${oi}:${ii}:${ai-1}" aria-pressed="${ai-1===k}">${a.ai&&ai?'≈ ':''}${esc(a.n)} ${a.q?esc(a.q):it(num(a.g))+' g'}</button>`).join('')}</div>`:''}</div>`}).join('')}
+      <button type="button" class="btn-main" data-plan-log="${mi}-${oi}">Segna nel diario${planOnly?'':` (${SLOTS[m.slot].toLowerCase()})`}</button>
+      ${ccOn()?(()=>{const ms=missingOf(o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return {name:s.n,g:s.g,q:s.q}}));return ms.length?`<button type="button" class="btn-ghost wide shopbtn" data-plan-shop="${mi}-${oi}">${ms.length===1?'Manca 1 ingrediente':'Mancano '+ms.length+' ingredienti'}: aggiungili alla spesa</button>`:'<p class="allin">Hai tutto in casa per questo pasto</p>'})():''}</div>`}).join('')}`).join('');
   $('#planview').innerHTML=h;
 }
 $('#planview').addEventListener('click',e=>{
   const a=e.target.closest('[data-alt]');
   if(a){const [mi,oi,ii,k]=a.dataset.alt.split(':').map(Number);planSel[`${mi}-${oi}-${ii}`]=k;const y=$('#sh-plan .sbox').scrollTop;renderPlan();$('#sh-plan .sbox').scrollTop=y;return}
+  const sb=e.target.closest('[data-plan-shop]');
+  if(sb){const [mi,oi]=sb.dataset.planShop.split('-').map(Number),o=PLAN.meals[mi].opts[oi];
+    const ms=missingOf(o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return {name:s.n,g:s.g,q:s.q}}));
+    if(sendOps(shopOps(ms))){burst(sb,['#F0A21A','#FFD900','#E3170A']);toast(`Nella spesa di Cosa cucino: ${ms.map(z=>(z.m?z.m.n:z.x.name)).join(', ')}`);renderPlan()}else toast('Non riesco a raggiungere Cosa cucino');return}
   const l=e.target.closest('[data-plan-log]');
   if(l){
     const [mi,oi]=l.dataset.planLog.split('-').map(Number),m=PLAN.meals[mi],o=m.opts[oi];
     const meal=planOnly||m.slot,d=day(cur),added=o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return addFood(meal,{name:s.n,g:s.g,kcal:s.kcal,p:s.p,c:s.c,f:s.f,src:'plan'})});
     const kc=added.reduce((s,x)=>s+num(x.kcal),0);
+    const cc=ccAfterAdd(o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return {name:s.n,g:s.g,q:s.q}}),LK.use);
     closeLayers(1);render();setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
-    toast(`${m.opts.length>1?o.name:m.name}: ${it(r0(kc))} kcal nel diario`,()=>{d.f=d.f.filter(x=>!added.includes(x));saveLog();render()});
+    toast(`${m.opts.length>1?o.name:m.name}: ${it(r0(kc))} kcal nel diario${cc}`,()=>{d.f=d.f.filter(x=>!added.includes(x));saveLog();render()});
   }
 });
 
+/* ---------- collegamento con Cosa cucino ---------- */
+/* stesso modo di riconoscere gli ingredienti che usa Cosa cucino */
+const STOPW=['di','del','della','dei','delle','al','alla','allo','ai','con','e','in','da','il','la','lo','le','gli','i','un','una','fresco','fresca','freschi','fresche','grande','grandi','piccolo','piccola','intero','intera','00','bio','tipo','crudo','cruda','crudi','crude','cotto','cotta','cotti','cotte','secco','secca'];
+const stemW=w=>w.length>3?w.replace(/(he|hi)$/,'h').replace(/[aeiou]$/,''):w;
+const SYNW={spaghett:'past',penn:'past',fusill:'past',rigaton:'past',linguin:'past',farfall:'past',maccheron:'past',tagliatell:'past',bucatin:'past',paccher:'past',orecchiett:'past',gran:'parmigian',macinat:'carne macinat'};
+const stemsOf=s=>norm(s).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w&&!STOPW.includes(w)).map(stemW).map(w=>SYNW[w]||w);
+const DIMW=['in','ett','ell'];
+const wm=(w,x)=>w===x||(x.startsWith(w)&&DIMW.includes(x.slice(w.length)))||(w.startsWith(x)&&DIMW.includes(w.slice(x.length)));
+const CHANGEW=['cocc','soi','mandorl','aven','ris','froll','sfogli','bris','vegetal','polver','concentrat','arachid','condensat','cioccolat','dad','lievit'];
+function sameIng(a,b){const A=stemsOf(a),B=stemsOf(b);if(!A.length||!B.length)return false;const [s,l]=A.length<=B.length?[A,B]:[B,A];
+  if(!s.every(w=>l.some(x=>wm(w,x))))return false;
+  const extra=l.filter(x=>!s.some(w=>wm(w,x)));return !extra.some(x=>CHANGEW.some(c=>x.startsWith(c)))}
+let LK=store.get('if-link',null);if(!LK||typeof LK!=='object')LK={use:true};
+const saveLK=()=>store.set('if-link',LK);
+let CCD=null;
+/* legge magazzino e spesa da Cosa cucino (solo nell'app installata) */
+function ccLoad(){
+  if(!AND||!AND.ccGet){CCD={ok:false,why:'preview',mag:[],spesa:[]};return CCD}
+  try{CCD=JSON.parse(AND.ccGet())}catch(e){CCD={ok:false,why:'error'}}
+  if(!Array.isArray(CCD.mag))CCD.mag=[];if(!Array.isArray(CCD.spesa))CCD.spesa=[];
+  return CCD;
+}
+const ccOn=()=>!!(CCD&&CCD.ok);
+const pantryOf=name=>ccOn()?(CCD.mag.find(x=>norm(x.n)===norm(name))||CCD.mag.find(x=>sameIng(x.n,name))):null;
+const qfmt=(q,u)=>`${it(num(q),num(q)%1?1:0)} ${u}`;
+/* quantità di un alimento nell'unità del magazzino: g e ml si equivalgono, i pezzi dal peso di un pezzo */
+function inUnit(g,u,pieceG,count){
+  if(u==='g'||u==='ml')return g;if(u==='kg'||u==='l')return g/1000;
+  if(u==='pz'){if(count>0)return count;if(pieceG>0)return Math.round(g/pieceG*10)/10;return null}
+  return null;
+}
+const pieceOf=name=>{const f=window.IF_FOODS.find(x=>x[0]===name);return f&&/^1\s/.test(f[6])?f[5]:0};
+const countOf=q=>{const m=String(q||'').match(/^\s*(\d+(?:[.,]\d+)?)\s/);return m?num(m[1]):0};
+/* che cosa togliere dal magazzino per una lista di alimenti {name,g,q,pieceG} */
+function useOps(items){
+  const ops=[],names=[];
+  items.forEach(x=>{const m=pantryOf(x.name);if(!m)return;const q=inUnit(num(x.g),m.u,x.pieceG,countOf(x.q));if(q==null||!(q>0))return;
+    ops.push({t:'use',id:m.id,n:m.n,q:Math.min(num(m.q),Math.round(q*100)/100),u:m.u});if(!names.includes(m.n))names.push(m.n)});
+  return {ops,names};
+}
+/* che cosa manca per cucinare: non c'è, oppure non basta */
+function missingOf(items){
+  return items.map(x=>{const m=pantryOf(x.name);
+    if(!m)return {x,need:x.g,have:0,m:null};
+    const q=inUnit(num(x.g),m.u,x.pieceG,countOf(x.q));if(q==null)return null;
+    return num(m.q)+1e-9<q?{x,need:q-num(m.q),m}:null}).filter(Boolean);
+}
+function sendOps(ops){
+  if(!ops.length||!AND||!AND.ccOps)return false;
+  let ok=false;try{ok=AND.ccOps(JSON.stringify(ops))}catch(e){ok=false}
+  if(ok)ccLoad();
+  return ok;
+}
+function shopOps(miss){
+  return miss.map(({x,need,m})=>{const u=m?m.u:(countOf(x.q)>0&&!x.g?'pz':'g');const q=m?Math.round(need*100)/100:(countOf(x.q)>0&&!x.g?countOf(x.q):Math.round(num(x.g)));
+    return {t:'shop',n:(m?m.n:x.name).toLowerCase().replace(/\s*\(.*?\)\s*/g,' ').trim(),q,u}});
+}
+/* riga sotto la scelta del pasto: scala dal magazzino o aggiungi alla spesa */
+function ccQtyRow(){
+  const el=$('#qty-cc');if(!el)return;
+  if(!ccOn()||!selF){el.innerHTML='';el.hidden=true;return}
+  el.hidden=false;const m=pantryOf(selF[0]);
+  el.innerHTML=m?`<label class="ccchk"><input type="checkbox" id="qty-use"${LK.use?' checked':''}><span><b>Togli dal magazzino di Cosa cucino</b><small>Hai ${esc(m.n)}: ${esc(qfmt(m.q,m.u))}</small></span></label>`
+    :`<div class="ccmiss"><span>Non è nel magazzino di Cosa cucino</span><button type="button" class="btn-ghost sm" id="qty-shop">Aggiungi alla spesa</button></div>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='qty-use'||e.target.id==='ai-use'){LK.use=e.target.checked;saveLK()}});
+document.addEventListener('click',e=>{
+  if(e.target.closest('#qty-shop')){const g=num($('#qty-g').value)||selF[5];
+    if(sendOps(shopOps([{x:{name:selF[0],g,q:''},need:g,m:null}]))){toast(`${selF[0]} aggiunto alla spesa di Cosa cucino`);e.target.closest('#qty-shop').textContent='Nella lista ✓';e.target.closest('#qty-shop').disabled=true}
+    else toast('Non riesco a raggiungere Cosa cucino');}
+});
+function ccAfterAdd(items,checked){
+  if(!ccOn()||!checked)return '';
+  const {ops,names}=useOps(items);if(!ops.length)return '';
+  return sendOps(ops)?` · tolto dal magazzino: ${names.join(', ')}`:'';
+}
+/* impostazioni: cartella Cosa cucino */
+function renderCC(){
+  const el=$('#ccgroup');if(!el)return;ccLoad();
+  const st=ccOn()?'ok':CCD.why;
+  const head=st==='ok'?`<b>Collegata</b><span>${CCD.synced?`${CCD.mag.length} prodotti nel magazzino · ${CCD.spesa.filter(x=>!x.ok).length} nella lista della spesa`:'Apri Cosa cucino una volta per mandare il magazzino a InForma'}</span>`
+    :st==='preview'?'<b>Disponibile nell\'app installata</b><span>Nell\'anteprima le due app non possono parlarsi</span>'
+    :st==='missing'?'<b>Cosa cucino non è installata</b><span>Installa Cosa cucino sullo stesso telefono per collegarle</span>'
+    :st==='denied'?'<b>Collegamento non autorizzato</b><span>Aggiorna entrambe le app all\'ultima versione</span>'
+    :'<b>Non riesco a collegarmi</b><span>Apri Cosa cucino e poi torna qui</span>';
+  el.innerHTML=`<div class="st-row"><span class="st-ic" style="--c:${st==='ok'?'#F0A21A':'#8a8580'}" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.4"/><circle cx="16" cy="8" r="3.4"/><circle cx="8" cy="16" r="3.4"/><circle cx="16" cy="16" r="3.4"/></svg></span><span class="st-txt">${head}</span>${st==='ok'?'<span class="ccdot" aria-hidden="true"></span>':''}</div>
+    <div class="st-row"><span class="st-ic" style="--c:var(--green);--g:#06210f" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h16v1.5a8 8 0 0 1-16 0Z"/><circle cx="9" cy="9" r="2.6"/><circle cx="14.5" cy="7.6" r="3.1"/></svg></span><span class="st-txt"><b id="lbl-lkuse">Scala dal magazzino quando segni un pasto</b><span>Quello che mangi viene tolto dal magazzino di Cosa cucino. Puoi deciderlo ogni volta.</span></span><label class="sw"><input type="checkbox" id="lkuse" aria-labelledby="lbl-lkuse"${LK.use?' checked':''}><span></span></label></div>
+    ${st==='ok'?row('go','#F0A21A','#2a1a00','Apri Cosa cucino','Magazzino, lista della spesa e ricette','id="opencc"'):''}
+    <p class="fold-hint">Dal piano del nutrizionista vedi cosa hai in casa e, se manca qualcosa per un pasto, lo mandi con un tocco alla lista della spesa di Cosa cucino.</p>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='lkuse'){LK.use=e.target.checked;saveLK()}});
+document.addEventListener('click',e=>{if(e.target.closest('#opencc')){try{AND.openCC()}catch(err){}}});
+
+/* ---------- contapassi del telefono ---------- */
+let SA=store.get('if-stepsauto',false)===true;
+const stepsPerm=()=>{try{return AND&&AND.stepsPerm?AND.stepsPerm():'preview'}catch(e){return 'preview'}};
+let stepsInfo=null;
+/* il telefono manda i passi di oggi e dei giorni passati: li metto nel diario, tranne dove li hai scritti a mano */
+window.ifSteps=raw=>{
+  let o;try{o=typeof raw==='string'?JSON.parse(raw):raw}catch(e){return}
+  if(!o||!SA)return;stepsInfo=o;let ch=false;
+  const put=(d,n)=>{n=Math.round(num(n));if(!(n>0))return;const dd=day(d);if(dd.stepsSrc==='man')return;if(dd.steps!==n){dd.steps=n;dd.stepsSrc='auto';ch=true}};
+  Object.entries(o.hist||{}).forEach(([d,n])=>put(d,n));
+  if(o.date)put(o.date,o.today);
+  if(ch){saveLog();render()}else if(view==='allenamenti')renderAllen();
+};
+window.ifStepsPerm=st=>{
+  if(st==='ok'){SA=true;store.set('if-stepsauto',true);toast('Contapassi attivo: da ora i passi si contano da soli');syncStatus()}
+  else if(st==='no'){SA=false;store.set('if-stepsauto',false);toast('Serve il permesso «Attività fisica»: puoi darlo dalle impostazioni del telefono')}
+  render();
+};
+function stepsAutoRow(){
+  const st=stepsPerm();
+  if(st==='nosensor')return `<p class="hint full">Questo telefono non ha un contapassi: scrivi i passi qui sopra.</p>`;
+  const on=SA&&st==='ok',man=day(cur).stepsSrc==='man'&&on;
+  const sub=st==='preview'?'Nell\'app installata conta i passi da solo'
+    :st==='no'&&SA?'Serve il permesso «Attività fisica»'
+    :on?(stepsInfo&&!stepsInfo.started?'Comincio a contare da adesso':man?'Oggi hai scritto i passi a mano':'Conta da solo i passi che fai con il telefono in tasca')
+    :'Conta da solo i passi che fai con il telefono in tasca';
+  return `<div class="autorow full"><span class="st-txt"><b id="lbl-sa">Contapassi del telefono</b><span>${sub}</span></span>${man?'<button type="button" class="lnk" id="sareset">Usa il contapassi</button>':''}${st==='no'&&SA?'<button type="button" class="lnk" id="saperm">Apri le impostazioni</button>':''}<label class="sw"><input type="checkbox" id="sauto" aria-labelledby="lbl-sa"${on?' checked':''}${st==='preview'?' disabled':''}><span></span></label></div>`;
+}
+document.addEventListener('change',e=>{
+  if(e.target.id!=='sauto')return;const on=e.target.checked;
+  if(!AND||!AND.setAutoSteps){e.target.checked=false;return}
+  if(!on){SA=false;store.set('if-stepsauto',false);try{AND.setAutoSteps(false)}catch(err){}syncStatus();renderAllen();return}
+  SA=true;store.set('if-stepsauto',true);e.target.checked=false;try{AND.setAutoSteps(true)}catch(err){}
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest('#sareset')){const dd=day(cur);delete dd.stepsSrc;saveLog();try{window.ifSteps(AND.steps())}catch(err){}render()}
+  if(e.target.closest('#saperm')){try{AND.openAppSettings()}catch(err){}}
+});
+function refreshAuto(){if(SA&&AND&&AND.steps){try{window.ifSteps(AND.steps())}catch(e){}}}
+
 /* ---------- avvio ---------- */
 $('#ver').textContent='InForma · versione '+APPV;
-window.ccResume=()=>{if(cur>today())cur=today();render();syncStatus();if(layers.includes($('#settings')))renderNotif()};
+window.ccResume=()=>{if(cur>today())cur=today();refreshAuto();render();syncStatus();if(layers.includes($('#settings'))){renderNotif();renderCC();foldSums()}};
 route();
 if(!ready())setTimeout(()=>{if(!ready()&&!layers.length)openSettings()},1500);
 setTimeout(()=>{const s=$('#splash');if(s)s.remove()},2050);
 if(reduced()){const s=$('#splash');if(s)s.remove()}
-syncStatus();
+refreshAuto();syncStatus();
 }
