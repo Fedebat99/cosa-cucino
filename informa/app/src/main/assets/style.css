@@ -457,3 +457,50 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .autorow .st-txt>span{font-size:12.5px}
 .autorow .lnk{font-size:13px;flex:none}
 .autorow .sw input:disabled+span{opacity:.45}
+/* ---------- 1.4.1: piano più ordinato ---------- */
+.pnotesd{background:var(--soft);border-radius:16px;padding:10px 14px;margin:0 0 10px}
+.pnotesd summary{cursor:pointer;font-size:13.5px;font-weight:700}
+.pnotesd .pnotes{margin:8px 0 2px}
+.pbar{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.pbar .plegend{flex:1;margin:0;line-height:1.35}
+.pmore{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 14px;font-size:13.5px;background:var(--vsoft);color:light-dark(#5a32c8,#c9b3ff);border:1px solid light-dark(#d9ccff,#3a2a66)}
+.pmore svg{width:16px;height:16px;fill:currentColor}
+.pmealbox{margin-bottom:14px}
+.pmealbox .pmeal{margin:10px 2px 8px}
+.ptabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin:0 -2px;scroll-snap-type:x proximity}
+.ptabs::-webkit-scrollbar{display:none}
+.ptabs button{flex:none;display:grid;justify-items:center;gap:0;min-height:52px;min-width:62px;padding:6px 12px;border-radius:16px;background:var(--soft);border:1px solid var(--line);scroll-snap-align:center;line-height:1.2}
+.ptabs button b{font-size:14.5px}
+.ptabs button span{font-size:11px;font-weight:600;color:var(--mute)}
+.ptabs button[aria-selected=true]{background:var(--violet);border-color:var(--violet);color:#fff}
+.ptabs button[aria-selected=true] span{color:#efe8ff}
+.popt{padding:14px 14px 12px;border-radius:22px;margin-bottom:0}
+.popt .ph{margin-bottom:4px}
+.popt .ph b{font-family:var(--serif);font-size:22px;font-weight:600}
+.popt .ph span{font-size:14px}
+.pstock{font-size:12.5px;font-weight:700;margin:0 0 6px;padding:6px 10px;border-radius:10px;line-height:1.35}
+.pstock.y{background:var(--gsoft);color:light-dark(#137a43,#7fe0aa)}
+.pstock.n{background:var(--asoft);color:light-dark(#8a5a00,#ffc56b)}
+.pit{padding:10px 0}
+.pit-h{display:flex;align-items:flex-start;gap:10px}
+.pit-n{display:grid;gap:1px;min-width:0}
+.pit-n b{font-size:15.5px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.pit-n small{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pit-n em{font-style:normal;color:var(--violet);font-weight:700}
+.pdot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px}
+.pdot.y{background:var(--green)}
+.pdot.n{background:transparent;border:2px solid var(--red)}
+.pit .palts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px -14px 0;padding:0 14px 2px;gap:6px}
+.pit .palts::-webkit-scrollbar{display:none}
+.pit .palts button{flex:none;white-space:nowrap;min-height:34px;padding:4px 12px;font-size:13px;border-radius:999px}
+.pit .palts button small{color:var(--mute);font-weight:600;font-size:12px}
+.pit .palts button.ai{border-style:dashed;border-color:light-dark(#cdbdff,#4a3a7a)}
+.pit .palts button i{font-style:normal;color:var(--violet);font-weight:800;margin-right:4px}
+.pit .palts button[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff;border-style:solid}
+.pit .palts button[aria-pressed=true] small,.pit .palts button[aria-pressed=true] i{color:#efe8ff}
+.pfoot{display:grid;gap:8px;margin-top:12px}
+.pfoot .btn-main{margin:0;background:var(--violet);color:#fff;min-height:50px}
+.pfoot .pshop{min-height:44px;font-size:14px;border-color:#F0A21A;color:light-dark(#8a5a00,#ffc56b);background:transparent}
+.pit>div.pit-h{justify-content:flex-start;font-size:inherit}
+.pit-n{text-align:left}
+.pit>div.pit-h small{white-space:normal}
