@@ -121,6 +121,7 @@
     <div class="chips" id="qty-por"></div>
     <div class="qtot" id="qty-tot"></div>
     <label class="mealsel">Pasto<select id="qty-meal"></select></label>
+    <div id="qty-cc" hidden></div>
     <button type="button" class="btn-main" id="qty-ok">Aggiungi</button>
   </div>
 </div>
@@ -281,10 +282,20 @@
         </div></div>
       </section>
 
+      <section class="fold" data-fold="cc">
+        <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:#F0A21A;--g:#2a1a00" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.4"/><circle cx="16" cy="8" r="3.4"/><circle cx="8" cy="16" r="3.4"/><circle cx="16" cy="16" r="3.4"/></svg></span><span class="st-txt"><b>Cosa cucino</b><span id="fs-cc"></span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="fold-b"><div class="fold-in" id="ccgroup"></div></div>
+      </section>
+
       <section class="fold" data-fold="ai">
         <button type="button" class="fold-h" aria-expanded="false"><span class="st-ic" style="--c:var(--violet)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2.5 13.2 9l6.3 2.2-6.3 2.2L11 20l-2.2-6.6L2.5 11.2 8.8 9Z"/><path d="M18.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg></span><span class="st-txt"><b>Intelligenza artificiale</b><span id="fs-ai"></span></span><svg class="fold-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="fold-b"><div class="fold-in">
-          <div class="frow col"><span>Chiave Gemini <small>serve per «Con l'AI» e per leggere il piano del nutrizionista. Ogni app ha la sua memoria: anche se l'hai già messa in Cosa cucino, va incollata anche qui (può essere la stessa). La crei gratis su aistudio.google.com → Get API key.</small></span>
+          <div class="frow col"><span>Chiave Gemini <small>serve per «Con l'AI» e per leggere il piano del nutrizionista. Ogni app ha la sua memoria: anche se l'hai già messa in Cosa cucino, va incollata anche qui (può essere la stessa).</small></span>
+            <ol class="steps">
+              <li>Vai su <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e accedi con il tuo account Google.</li>
+              <li>Premi “Create API key” e copia la chiave.</li>
+              <li>Incollala qui sotto e premi Salva.</li>
+            </ol>
             <div class="krow"><input type="password" id="pkey" placeholder="Incolla la chiave" autocomplete="off"><button type="button" class="btn-ghost" id="pkeysave">Salva e prova</button></div>
             <p class="hint" id="pkeymsg"></p>
           </div>
