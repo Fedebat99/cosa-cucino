@@ -5,7 +5,7 @@ window.IFDEV={
   email:'',     /* es. 'informa.app@gmail.com' */
   citta:''      /* facoltativo, es. 'Milano' */
 };
-window.IFDOCS_DATE='30 novembre 2026';
+window.IFDOCS_DATE='1 dicembre 2026';
 
 /* Nei testi: {{NOME}}, {{EMAIL}}, {{DATA}} vengono sostituiti dall'app. */
 window.IFDOCS={
@@ -16,9 +16,12 @@ faq:{t:'Domande frequenti',search:true,items:[
  ['Come calcola le calorie consumate?','Metabolismo basale, più il movimento della giornata (dai passi, se li segni, altrimenti dal livello di attività della scheda), più gli allenamenti. Degli allenamenti conta solo le calorie in più rispetto allo stare fermi, così niente viene contato due volte. I dettagli sono in Aiuto → Come calcolo i tuoi numeri.'],
  ['Perché segnare i passi?','Perché sono il modo più preciso di misurare quanto ti muovi fuori dagli allenamenti. Nei giorni in cui li segni, l\'app li usa al posto del livello di attività scelto nella scheda.'],
  ['Cos\'è il piano del nutrizionista?','Se hai una dieta preparata da un nutrizionista, puoi caricarla con una foto, un PDF o il testo. L\'AI la legge e la trasforma in un piano: le quantità restano quelle, e per ogni alimento ti propone alternative equivalenti per variare. Con un tocco segni un pasto nel diario.'],
- ['Perché serve una chiave Gemini? Costa qualcosa?','La stima dei pasti scritti a parole e la lettura del piano del nutrizionista le fa Google Gemini, che chiede una chiave personale. La crei su aistudio.google.com. Google offre un uso gratuito con dei limiti; condizioni, limiti ed eventuali costi li decide Google. L\'app non ti fa pagare nulla e tutto il resto funziona anche senza chiave.'],
+ ['Perché serve una chiave Gemini? Costa qualcosa?','La stima dei pasti scritti a parole e la lettura del piano del nutrizionista le fa Google Gemini, che chiede una chiave personale. La crei su aistudio.google.com/apikey. Google offre un uso gratuito con dei limiti; condizioni, limiti ed eventuali costi li decide Google. L\'app non ti fa pagare nulla e tutto il resto funziona anche senza chiave.'],
  ['L\'AI non risponde','In Impostazioni → Intelligenza artificiale premi «Salva e prova»: l\'app ti dice se la chiave funziona. Se Google risponde «limite superato», aspetta qualche minuto. Serve la connessione a internet.'],
  ['La notifica delle calorie non si aggiorna','Le calorie mangiate si aggiornano ogni volta che segni qualcosa; quelle consumate ogni mezz\'ora circa. Se il telefono limita le app in sottofondo, togli le restrizioni della batteria per InForma. Su Xiaomi, Redmi, Huawei, Oppo e simili attiva anche «Avvio automatico».'],
+ ['Come funziona il collegamento con Cosa cucino?','Se hai anche Cosa cucino sullo stesso telefono, le due app si parlano. Quando segni un pasto puoi togliere dal magazzino quello che hai mangiato. Dal piano del nutrizionista vedi cosa hai in casa e mandi alla lista della spesa quello che manca. Apri Cosa cucino almeno una volta dopo l\'aggiornamento, così InForma vede il magazzino.'],
+ ['Come funziona il contapassi?','In Allenamenti attiva «Contapassi del telefono» e consenti il permesso «Attività fisica». Il telefono conta i passi da solo, anche ad app chiusa, e l\'app li legge ogni mezz\'ora circa. Conta solo i passi fatti con il telefono addosso e comincia da quando lo attivi. Se scrivi i passi a mano (per esempio quelli dello smartwatch), per quel giorno valgono i tuoi.'],
+ ['Come metto i widget?','Tieni premuto su uno spazio vuoto della schermata principale, scegli «Widget» e cerca InForma («Calorie di oggi») o Cosa cucino («Lista della spesa»). Il widget di InForma si aggiorna ogni mezz\'ora circa e ogni volta che segni qualcosa.'],
  ['Dove finiscono i miei dati?','Restano sul tuo telefono. Non c\'è nessun account e lo sviluppatore non riceve nulla. Solo quando usi l\'AI, il testo o le immagini che scegli vengono inviati a Google Gemini. I dettagli sono nell\'Informativa sulla privacy.'],
  ['Se cambio telefono perdo tutto?','In Impostazioni → I tuoi dati puoi copiare un backup e incollarlo nel nuovo telefono con «Ripristina un backup». Se il backup di Android è attivo, il sistema può anche ripristinare i dati da solo.'],
  ['Come cancello tutti i miei dati?','In Impostazioni → I tuoi dati → Elimina tutti i miei dati. Puoi anche disinstallare l\'app.'],
@@ -79,7 +82,7 @@ privacy:{t:'Informativa sulla privacy',html:`
 <h3>1. Titolare del trattamento</h3>
 <p>{{NOME}}, contattabile all'indirizzo {{EMAIL}}.</p>
 <h3>2. Dati salvati sul tuo dispositivo</h3>
-<p>L'App salva nella propria memoria privata sul telefono: sesso, età, altezza, peso e pesate, massa grassa e metabolismo se li inserisci, livello di attività, obiettivo, diario alimentare, passi, allenamenti, alimenti personalizzati, il piano del nutrizionista se lo carichi, le impostazioni delle notifiche e la tua chiave Gemini. Molti di questi sono <b>dati relativi alla salute</b>. Lo Sviluppatore non ha accesso a questi dati. Se il backup di Android è attivo, il sistema può includerli nel backup del tuo account Google, gestito da Google secondo le sue regole.</p>
+<p>L'App salva nella propria memoria privata sul telefono: sesso, età, altezza, peso e pesate, massa grassa e metabolismo se li inserisci, livello di attività, obiettivo, diario alimentare, passi, allenamenti, alimenti personalizzati, il piano del nutrizionista se lo carichi, le impostazioni delle notifiche, i passi contati dal telefono se attivi il contapassi e la tua chiave Gemini. Molti di questi sono <b>dati relativi alla salute</b>. Lo Sviluppatore non ha accesso a questi dati. Se il backup di Android è attivo, il sistema può includerli nel backup del tuo account Google, gestito da Google secondo le sue regole.</p>
 <h3>3. Dati inviati a Google Gemini</h3>
 <p>Solo quando premi «Stima con l'AI» o «Leggi il piano con l'AI», il telefono invia direttamente a Google, con la tua chiave: il testo che hai scritto, oppure le foto o il PDF della scheda alimentare che hai scelto, oltre ai dati tecnici di ogni connessione internet, come l'indirizzo IP. Non inviamo nome, peso o altri dati del profilo. Se la scheda del nutrizionista contiene il tuo nome o altri dati personali, puoi coprirli prima di fotografarla.</p>
 <p>Google tratta questi dati secondo i propri termini e la propria informativa sulla privacy (policies.google.com/privacy e i Gemini API Additional Terms of Service). Google può trattare i dati anche fuori dall'Unione europea, con le garanzie che indica nella sua documentazione.</p>
@@ -87,17 +90,19 @@ privacy:{t:'Informativa sulla privacy',html:`
 <p>I dati sulla salute li inserisci tu, facoltativamente, e restano sul tuo telefono per fornirti il servizio che chiedi. L'invio a Google avviene solo su tua richiesta, con il tuo consenso esplicito (art. 9, par. 2, lett. a, GDPR), che confermi prima del primo utilizzo dell'intelligenza artificiale e puoi revocare non usando più queste funzioni.</p>
 <h3>5. Notifiche</h3>
 <p>La notifica delle calorie è creata direttamente sul telefono con i dati che sono già lì: non usiamo servizi esterni di notifiche. Sulla schermata di blocco mostra solo «InForma», senza numeri.</p>
-<h3>6. Caratteri grafici</h3>
+<h3>6. Contapassi e Cosa cucino</h3>
+<p>Se attivi il contapassi, l'App legge dal sensore del telefono solo il numero dei passi e lo salva sul telefono. Se usi anche Cosa cucino, le due app si scambiano sul telefono magazzino, lista della spesa e gli alimenti da scalare: niente passa da internet. I widget mostrano i dati sulla schermata principale: chi usa il tuo telefono può vederli.</p>
+<h3>7. Caratteri grafici</h3>
 <p>Per mostrare i caratteri tipografici, l'App li scarica dai server di Google Fonts, che ricevono l'indirizzo IP e alcune informazioni tecniche del dispositivo.</p>
-<h3>7. Conservazione</h3>
+<h3>8. Conservazione</h3>
 <p>I dati sul telefono restano finché non li modifichi, li cancelli o disinstalli l'App. I dati inviati a Google sono conservati secondo i termini di Google.</p>
-<h3>8. I tuoi diritti</h3>
+<h3>9. I tuoi diritti</h3>
 <p>Hai diritto di accesso, rettifica, cancellazione, limitazione, portabilità e opposizione, e di revocare il consenso in qualunque momento (artt. 15–22 GDPR). Poiché i dati sono sul tuo telefono, puoi esercitare questi diritti direttamente nell'App: il backup ti dà una copia di tutti i dati, e puoi modificarli o cancellarli. Per i dati presso Google rivolgiti a Google. Per qualsiasi richiesta puoi scrivere a {{EMAIL}}. Hai anche diritto di proporre reclamo al <b>Garante per la protezione dei dati personali</b> (garanteprivacy.it).</p>
-<h3>9. Decisioni automatizzate</h3>
+<h3>10. Decisioni automatizzate</h3>
 <p>Budget, stime e proiezioni sono calcolati automaticamente, ma sono solo indicazioni per te: non producono effetti giuridici. Non facciamo profilazione.</p>
-<h3>10. Sicurezza</h3>
+<h3>11. Sicurezza</h3>
 <p>I dati sono nella memoria privata dell'App, a cui le altre app non possono accedere. Proteggi il telefono con un blocco schermo e non condividere la tua chiave Gemini né i backup, che contengono i tuoi dati.</p>
-<h3>11. Modifiche</h3>
+<h3>12. Modifiche</h3>
 <p>Se questa informativa cambia, la versione aggiornata sarà disponibile qui, con la nuova data.</p>`},
 
 ai:{t:'Intelligenza artificiale',html:`
@@ -121,11 +126,13 @@ salute:{t:'Salute e sicurezza',html:`
 <li><b>Emergenze:</b> chiama il <b>112</b>.</li></ul>`},
 
 perms:{t:'Permessi dell\'app',html:`
-<p>L'App chiede solo i permessi indispensabili. <b>Non</b> accede a posizione, contatti, microfono o sensori.</p>
+<p>L'App chiede solo i permessi indispensabili. <b>Non</b> accede a posizione, contatti o microfono.</p>
 <ul>
 <li><b>Internet:</b> per l'intelligenza artificiale di Google Gemini e per caricare i caratteri grafici.</li>
 <li><b>Notifiche:</b> per la notifica delle calorie di oggi, solo se la attivi. Puoi negarle o revocarle quando vuoi.</li>
-<li><b>Avvio dopo il riavvio:</b> per rimettere la notifica quando riaccendi o aggiorni il telefono.</li>
+<li><b>Avvio dopo il riavvio:</b> per rimettere la notifica e riprendere il conteggio dei passi quando riaccendi o aggiorni il telefono.</li>
+<li><b>Attività fisica:</b> per leggere il contapassi del telefono, solo se attivi «Contapassi del telefono». L'App legge solo il numero dei passi.</li>
+<li><b>Collegamento con Cosa cucino:</b> se è installata, InForma legge il suo magazzino e la sua lista della spesa e ci manda le modifiche che scegli. Le due app comunicano solo tra loro, sul telefono.</li>
 <li><b>Foto, file e fotocamera:</b> solo quando scegli tu di caricare il piano del nutrizionista, tramite la finestra di scelta di Android. L'App vede solo i file che selezioni.</li></ul>
 <p>Puoi gestire tutti i permessi nelle impostazioni del telefono, alla voce dell'App.</p>`},
 
@@ -138,6 +145,8 @@ lic:{t:'Licenze e crediti',html:`
 <ul>
 <li><b>AndroidX WebKit</b>, The Android Open Source Project: Apache License 2.0.</li>
 <li><b>AndroidX Core</b>, The Android Open Source Project: Apache License 2.0.</li></ul>
+<h3>Modo di riconoscere gli ingredienti</h3>
+<p>Il confronto tra alimenti e prodotti del magazzino usa le stesse regole di «Cosa cucino».</p>
 <h3>Dati e formule</h3>
 <ul>
 <li>Valori degli allenamenti: Ainsworth B.E. e altri, <b>Compendium of Physical Activities</b>.</li>

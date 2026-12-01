@@ -5,12 +5,14 @@ window.CCDEV={
   email:'',     /* es. 'cosacucino.app@gmail.com' */
   citta:''      /* facoltativo, es. 'Milano' */
 };
-window.CCDOCS_DATE='28 novembre 2026';
+window.CCDOCS_DATE='1 dicembre 2026';
 
 /* Nei testi: {{NOME}}, {{EMAIL}}, {{DATA}} vengono sostituiti dall'app. */
 window.CCDOCS={
 
 faq:{t:'Domande frequenti',search:true,items:[
+ ['Come funziona il collegamento con InForma?','Se hai anche InForma sullo stesso telefono, quando segni un pasto in InForma puoi togliere dal magazzino quello che hai mangiato. Dal piano del nutrizionista di InForma puoi mandare alla lista della spesa quello che manca. Le modifiche arrivano qui da sole, anche ad app chiusa.'],
+ ['Come metto il widget della spesa?','Tieni premuto su uno spazio vuoto della schermata principale, scegli «Widget» e cerca Cosa cucino («Lista della spesa»). Toccalo per aprire la lista.'],
  ['Come funziona l\'app, in breve?','Scrivi cosa hai in casa nel <b>Magazzino</b>. In <b>Crea</b> scegli calorie, portate e tempo: l\'intelligenza artificiale inventa ricette con quello che hai. Quando fai la spesa, spunti i prodotti nella <b>Lista della spesa</b> e con un tocco passano nel magazzino. Le ricette che ti piacciono le trovi in <b>Salvate</b>.'],
  ['Serve internet?','Solo per creare le ricette e il menu del giorno, perché li scrive Google Gemini. Lista della spesa, magazzino e ricette salvate funzionano anche senza connessione.'],
  ['Perché serve una chiave Gemini? Costa qualcosa?','Le ricette le scrive Google Gemini, e Google chiede una chiave personale per usarlo. La crei su aistudio.google.com/apikey. Google offre un uso gratuito con dei limiti giornalieri; condizioni, limiti ed eventuali costi li decide Google e possono cambiare. L\'app non ti fa pagare nulla.'],
@@ -80,6 +82,7 @@ privacy:{t:'Informativa sulla privacy',html:`
 <p>Per mostrare i caratteri tipografici, l'App li scarica dai server di Google Fonts, che ricevono l'indirizzo IP e alcune informazioni tecniche del dispositivo.</p>
 <h3>6. Notifiche</h3>
 <p>La notifica del menu del giorno è creata direttamente sul telefono: non usiamo servizi esterni di notifiche push.</p>
+<p><b>InForma e widget.</b> Se sullo stesso telefono hai anche InForma, le due app si scambiano sul telefono magazzino e lista della spesa: InForma può togliere dal magazzino quello che hai mangiato e aggiungere alla lista quello che manca. Niente passa da internet. Il widget mostra la lista della spesa sulla schermata principale: chi usa il tuo telefono può vederla.</p>
 <h3>7. Basi giuridiche</h3>
 <p>L'invio dei dati a Google avviene solo su tua richiesta e serve a fornirti il servizio che hai chiesto (art. 6, par. 1, lett. b, GDPR); per allergie e intolleranze la base è il tuo consenso esplicito (art. 9, par. 2, lett. a, GDPR), che confermi prima del primo utilizzo dell'intelligenza artificiale.</p>
 <h3>8. Conservazione</h3>
@@ -91,7 +94,7 @@ privacy:{t:'Informativa sulla privacy',html:`
 <h3>11. Minori</h3>
 <p>L'App non è destinata a minori di 18 anni.</p>
 <h3>12. Sicurezza</h3>
-<p>I dati sono nella memoria privata dell'App, a cui le altre app non possono accedere. Proteggi il telefono con un blocco schermo e non condividere la tua chiave Gemini.</p>
+<p>I dati sono nella memoria privata dell'App, a cui le altre app non possono accedere (tranne InForma, solo per magazzino e lista della spesa, se la usi). Proteggi il telefono con un blocco schermo e non condividere la tua chiave Gemini.</p>
 <h3>13. Modifiche</h3>
 <p>Se questa informativa cambia, la versione aggiornata sarà disponibile qui, con la nuova data.</p>`},
 
@@ -124,6 +127,7 @@ perms:{t:'Permessi dell\'app',html:`
 <li><b>Notifiche:</b> per il menu del giorno, solo se attivi la notifica. Puoi negarle o revocarle quando vuoi.</li>
 <li><b>Sveglie e promemoria:</b> per mostrare la notifica all'orario esatto che hai scelto.</li>
 <li><b>Avvio dopo il riavvio:</b> per riprogrammare la notifica quando riaccendi o aggiorni il telefono.</li>
+<li><b>Collegamento con InForma:</b> solo le nostre app, firmate con la stessa chiave, possono leggere il magazzino e la lista della spesa e mandarci modifiche.</li>
 <li><b>Mantenere attivo il dispositivo:</b> per il tempo necessario a preparare il menu ad app chiusa (meno di un minuto).</li>
 <li><b>Nessuna restrizione della batteria</b> (facoltativo): te lo chiediamo solo per far arrivare la notifica anche ad app chiusa.</li></ul>
 <p>Puoi gestire tutti i permessi nelle impostazioni del telefono, alla voce dell'App.</p>`},
