@@ -433,3 +433,27 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wipehint{text-align:center;color:var(--red);font-weight:700;font-size:14px;margin-top:10px}
 .lnk{background:none;border:0;padding:0;min-height:0;color:var(--blue);font-weight:700;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
 @media(prefers-reduced-motion:reduce){.trans{display:none!important}.fold-b,.fold-in>*{transition:none}}
+.steps{margin:8px 0 10px;padding-left:22px;font-size:14px;line-height:1.5;font-weight:500}
+.steps li{margin-bottom:4px}
+.steps a{color:var(--blue);font-weight:700}
+/* ---------- 1.4: Cosa cucino e contapassi ---------- */
+#qty-cc{margin-top:10px}
+.ccchk{display:flex;gap:12px;align-items:center;background:light-dark(#fff6e3,#2a1f08);border:1px solid light-dark(#f3d9a4,#4a3810);border-radius:16px;padding:10px 12px;cursor:pointer;margin-top:10px}
+.ccchk input{width:22px;height:22px;min-height:0;flex:none;accent-color:#F0A21A}
+.ccchk span{display:grid;gap:1px}
+.ccchk b{font-size:14.5px}
+.ccchk small{font-size:12.5px;color:var(--mute)}
+.ccmiss{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:16px;padding:8px 8px 8px 14px;font-size:13.5px;color:var(--mute);font-weight:600}
+.ccmiss button{flex:none}
+.have{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+.have.y{background:var(--gsoft);color:light-dark(#137a43,#7fe0aa)}
+.have.n{background:var(--rsoft);color:var(--red)}
+.shopbtn{margin-top:8px;font-size:14px;border-color:#F0A21A;color:light-dark(#8a5a00,#ffc56b)}
+.allin{margin:8px 2px 0;font-size:13px;color:light-dark(#137a43,#7fe0aa);font-weight:700}
+.ccdot{width:12px;height:12px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--gsoft)}
+.autorow{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:10px 12px;margin-top:4px}
+.autorow .st-txt{flex:1}
+.autorow .st-txt b{font-size:14.5px}
+.autorow .st-txt>span{font-size:12.5px}
+.autorow .lnk{font-size:13px;flex:none}
+.autorow .sw input:disabled+span{opacity:.45}
