@@ -82,7 +82,19 @@ public class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    Share.live = this;
     if (loaded) js("window.ccResume&&ccResume()");
+  }
+
+  @Override
+  protected void onPause() {
+    super.onPause();
+    if (Share.live == this) Share.live = null;
+  }
+
+  /* InForma ha mandato qualcosa (magazzino o spesa): la pagina lo applica subito */
+  void pullOps() {
+    if (loaded) js("window.ccOps&&ccOps()");
   }
 
   private void js(final String code) {
@@ -208,6 +220,7 @@ public class MainActivity extends Activity {
       Context c = getApplicationContext();
       Daily.prefs(c).edit().clear().commit();
       Daily.schedule(c);
+      Share.wipe(c);
       NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
       if (nm != null) nm.cancelAll();
     }
@@ -220,6 +233,17 @@ public class MainActivity extends Activity {
     @JavascriptInterface
     public void testNotify() {
       new Thread(() -> Daily.notifyNow(getApplicationContext(), true)).start();
+    }
+
+    /* copia di magazzino e spesa per InForma e per il widget */
+    @JavascriptInterface
+    public void setShare(String mag, String spesa) {
+      Share.setMirror(getApplicationContext(), mag, spesa);
+    }
+
+    @JavascriptInterface
+    public String takeOps() {
+      return Share.takeOps(getApplicationContext());
     }
 
     @JavascriptInterface
