@@ -26,6 +26,13 @@ const saveMag=()=>{store.set('cc-mag',mag);$('#c-mag').textContent=mag.length;us
 
 /* ---------- impostazioni: stato ---------- */
 const AND=(()=>{try{return window.CCAndroid||null}catch(e){return null}})();
+/* collegamento con InForma e widget: l'app Android tiene una copia di magazzino e spesa */
+let shareT=null;
+function syncShare(){
+  if(!AND||!AND.setShare)return;clearTimeout(shareT);
+  shareT=setTimeout(()=>{try{AND.setShare(JSON.stringify(mag.map(({id,n,q,u})=>({id,n,q,u}))),JSON.stringify(spesa.map(({n,q,u,ok})=>({n,q,u,ok:!!ok}))))}catch(e){}},300);
+}
+{const set0=store.set;store.set=(k,v)=>{set0(k,v);if(k==='cc-mag'||k==='cc-spesa')syncShare()}}
 let useKcal=store.get('cc-usekcal',true)!==false;
 let daily=store.get('cc-daily',null);if(!daily||typeof daily!=='object')daily={on:false,h:12,m:0};
 const pad=n=>String(n).padStart(2,'0');
@@ -1188,14 +1195,36 @@ document.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
 });
 window.ccNotif=()=>renderSettings();
-window.ccResume=()=>{if(panel&&panel.id==='settings')renderSettings();syncDaily();setHead(curView)};
-window.ccOpen=()=>{const o=AND?AND.takeOpen():'';if(o==='oggi')openOggi()};
+window.ccResume=()=>{if(panel&&panel.id==='settings')renderSettings();syncDaily();setHead(curView);window.ccOps()};
+window.ccOpen=()=>{const o=AND?AND.takeOpen():'';if(o==='oggi')openOggi();if(o==='spesa'){if(panel)closePanel();setTimeout(()=>{location.hash='#spesa'},350)}};
+/* operazioni arrivate da InForma: scala dal magazzino quello che hai mangiato, aggiungi alla spesa quello che manca */
+window.ccOps=()=>{
+  if(!AND||!AND.takeOps)return;let ops=[];try{ops=JSON.parse(AND.takeOps()||'[]')}catch(e){ops=[]}
+  if(!Array.isArray(ops)||!ops.length)return;
+  const used=[],shop=[];
+  ops.forEach(o=>{
+    if(!o||typeof o!=='object')return;
+    if(o.t==='use'){
+      const it=mag.find(m=>m.id===o.id)||findMag(o.n||'');if(!it)return;
+      const d=o.u&&o.u!==it.u?conv(num(o.q),o.u,it.u):num(o.q);if(d==null||!(d>0))return;
+      it.q=Math.max(0,Math.round((num(it.q)-d)*100)/100);if(!used.includes(it.n))used.push(it.n);
+    }else if(o.t==='shop'&&o.n){
+      spAdd(o.n,o.q===''||o.q==null||!(num(o.q)>0)?'':num(o.q),['g','kg','ml','l','pz'].includes(o.u)?o.u:'pz');shop.push(String(o.n).toLowerCase());
+    }
+  });
+  const gone=mag.filter(m=>num(m.q)<=0).map(m=>m.n);
+  if(gone.length){finiti=[...gone,...finiti.filter(n=>!gone.includes(n))].slice(0,12);store.set('cc-finiti',finiti)}
+  mag=mag.filter(m=>num(m.q)>0);renderMag();saveSpesa();
+  const parts=[];if(used.length)parts.push(`scalati dal magazzino: ${used.join(', ')}`);if(shop.length)parts.push(`in lista: ${shop.join(', ')}`);
+  if(parts.length)toast('Da InForma · '+parts.join(' · '));
+};
 
-const APPV='1.19';
+const APPV='1.20';
 {const sf=document.querySelector('.st-foot');if(sf&&sf.firstChild)sf.firstChild.textContent='Cosa cucino · versione '+APPV;}
 applyKcal();renderMag();saveSaved();saveSpesa();route();syncDaily();
 if(daily.on&&!aiOk&&AND)setTimeout(()=>needAi(()=>{syncDaily()}),2300);
-if(AND){try{if(AND.takeOpen()==='oggi')setTimeout(openOggi,300)}catch(e){}}
+if(AND){try{const o=AND.takeOpen();if(o==='oggi')setTimeout(openOggi,300);if(o==='spesa')location.hash='#spesa'}catch(e){}}
+setTimeout(()=>{window.ccOps();syncShare()},600);
 setTimeout(()=>{const s=$('#splash');if(s)s.remove()},2000);
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){const s=$('#splash');if(s)s.remove()}
 }
