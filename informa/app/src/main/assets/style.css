@@ -504,3 +504,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pit>div.pit-h{justify-content:flex-start;font-size:inherit}
 .pit-n{text-align:left}
 .pit>div.pit-h small{white-space:normal}
+/* 1.4.2: dettaglio ingredienti della stima AI */
+.aitem .aing{display:block;margin-top:3px;font-size:11.5px;line-height:1.35;color:var(--mute);opacity:.9}
+.aitem .qin{display:grid}
+.aitem .abase{font-style:normal;font-size:10.5px;font-weight:700;color:var(--mute);text-align:center;margin-top:2px;position:static;transform:none}
+.aitem .qin span{top:20px}
