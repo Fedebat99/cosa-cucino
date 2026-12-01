@@ -56,6 +56,7 @@ public final class Status {
       prefs(c).edit().putString("st", o.toString()).apply();
     } catch (Exception e) { }
     update(c);
+    CalWidget.updateAll(c);
     schedule(c);
   }
 
@@ -66,7 +67,7 @@ public final class Status {
     PendingIntent pi = PendingIntent.getBroadcast(c, 1, new Intent(c, StatusReceiver.class),
         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     am.cancel(pi);
-    if (data(c).optBoolean("on", false)) {
+    if (data(c).optBoolean("on", false) || Steps.enabled(c) || CalWidget.has(c)) {
       am.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + AlarmManager.INTERVAL_HALF_HOUR,
           AlarmManager.INTERVAL_HALF_HOUR, pi);
     }
@@ -85,9 +86,33 @@ public final class Status {
     show(c, o, o.optBoolean("on", false));
   }
 
+  /* numeri di oggi: mangiate, consumate finora, budget, passi */
+  static long[] compute(Context c, JSONObject o) {
+    boolean same = today().equals(o.optString("date", ""));
+    double eaten = same ? o.optDouble("eaten", 0) : 0;
+    double budget = o.optDouble("budget", 0);
+    double base = o.optDouble("base", 0);
+    double stepK = same ? o.optDouble("stepK", 0) : 0;
+    double ex = same ? o.optDouble("ex", 0) : 0;
+    int steps = same ? o.optInt("steps", 0) : 0;
+    /* con il contapassi del telefono ricalcolo passi e movimento anche ad app chiusa */
+    double bmrF = o.optDouble("bmrF", -1);
+    if (bmrF > 0) {
+      int auto = Steps.todayCount(c);
+      int n = same && o.optBoolean("stepsMan", false) ? steps : Math.max(steps, auto);
+      steps = n;
+      base = n > 0 ? bmrF * 1.2 : bmrF * o.optDouble("pal", 1.2);
+      stepK = n > 0 ? 0.5 * o.optDouble("w", 0) * o.optDouble("kmStep", 0) * Math.max(0, n - 3000) * o.optDouble("f", 1) : 0;
+    }
+    Calendar k = Calendar.getInstance();
+    double frac = (k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE)) / 1440.0;
+    return new long[] {Math.round(eaten), Math.round(base * frac + stepK + ex), Math.round(budget), steps};
+  }
+
   static void wipe(Context c) {
     prefs(c).edit().clear().commit();
     schedule(c);
+    CalWidget.updateAll(c);
     NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm != null) nm.cancelAll();
   }
@@ -105,16 +130,9 @@ public final class Status {
     ch.setShowBadge(false);
     nm.createNotificationChannel(ch);
 
-    boolean same = today().equals(o.optString("date", ""));
-    double eaten = same ? o.optDouble("eaten", 0) : 0;
-    double budget = o.optDouble("budget", 0);
-    double base = o.optDouble("base", 0);
-    double stepK = same ? o.optDouble("stepK", 0) : 0;
-    double ex = same ? o.optDouble("ex", 0) : 0;
-    int steps = same ? o.optInt("steps", 0) : 0;
-    Calendar k = Calendar.getInstance();
-    double frac = (k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE)) / 1440.0;
-    long E = Math.round(eaten), B = Math.round(base * frac + stepK + ex), T = Math.round(budget), L = T - E;
+    long[] v = compute(c, o);
+    long E = v[0], B = v[1], T = v[2], L = T - E;
+    long steps = v[3];
 
     Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     PendingIntent pi = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

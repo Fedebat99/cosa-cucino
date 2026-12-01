@@ -8,6 +8,9 @@ import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.ContentProviderClient;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -104,6 +107,39 @@ public class MainActivity extends Activity {
   protected void onResume() {
     super.onResume();
     if (loaded && web != null) web.evaluateJavascript("window.ccResume&&ccResume()", null);
+    readSteps();
+  }
+
+  /* legge il contapassi e passa i passi alla pagina */
+  private void readSteps() {
+    if (!Steps.enabled(this)) return;
+    final Context c = getApplicationContext();
+    Steps.sample(c, () -> js("window.ifSteps&&ifSteps(" + JSONObject.quote(Steps.json(c)) + ")"));
+  }
+
+  private String stepsState() {
+    if (!Steps.hasSensor(this)) return "nosensor";
+    if (Steps.permitted(this)) return "ok";
+    return Status.prefs(this).getBoolean("askedSteps", false) && !shouldShowRequestPermissionRationale(Steps.PERM) ? "no" : "ask";
+  }
+
+  /* collegamento con Cosa cucino (stessa firma): legge magazzino e spesa, manda le modifiche */
+  private static final String CC = "it.cosacucino.app.share";
+
+  private Bundle ccCall(String method, String arg) {
+    ContentProviderClient cl = null;
+    try {
+      cl = getContentResolver().acquireUnstableContentProviderClient(CC);
+      if (cl == null) return null;
+      return cl.call(method, arg, null);
+    } catch (Exception e) {
+      Bundle b = new Bundle();
+      b.putBoolean("ok", false);
+      b.putString("why", "error");
+      return b;
+    } finally {
+      if (cl != null) cl.close();
+    }
   }
 
   private void js(final String code) {
@@ -121,6 +157,11 @@ public class MainActivity extends Activity {
   public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
     super.onRequestPermissionsResult(code, perms, results);
     if (code == 5) js("window.ifNotif&&ifNotif('" + notifState() + "')");
+    if (code == 6) {
+      String st = stepsState();
+      if ("ok".equals(st)) { Steps.setEnabled(this, true); readSteps(); }
+      js("window.ifStepsPerm&&ifStepsPerm('" + st + "')");
+    }
   }
 
   /* Funzioni usate dalla pagina dell'app */
@@ -161,6 +202,74 @@ public class MainActivity extends Activity {
     @JavascriptInterface
     public void testNotify() {
       Status.test(getApplicationContext());
+    }
+
+    @JavascriptInterface
+    public String ccGet() {
+      Bundle b = ccCall("get", null);
+      try {
+        JSONObject o = new JSONObject();
+        if (b == null) { o.put("ok", false); o.put("why", "missing"); return o.toString(); }
+        o.put("ok", b.getBoolean("ok", false));
+        o.put("why", b.getString("why", ""));
+        o.put("synced", b.getBoolean("synced", false));
+        o.put("mag", new JSONArray(b.getString("mag", "[]")));
+        o.put("spesa", new JSONArray(b.getString("spesa", "[]")));
+        return o.toString();
+      } catch (Exception e) {
+        return "{\"ok\":false,\"why\":\"error\"}";
+      }
+    }
+
+    @JavascriptInterface
+    public boolean ccOps(String json) {
+      Bundle b = ccCall("ops", json);
+      return b != null && b.getBoolean("ok", false);
+    }
+
+    @JavascriptInterface
+    public void openCC() {
+      runOnUiThread(() -> {
+        try {
+          Intent i = getPackageManager().getLaunchIntentForPackage("it.cosacucino.app");
+          if (i != null) startActivity(i);
+        } catch (Exception e) { }
+      });
+    }
+
+    @JavascriptInterface
+    public String steps() {
+      return Steps.json(getApplicationContext());
+    }
+
+    @JavascriptInterface
+    public String stepsPerm() {
+      return stepsState();
+    }
+
+    /* accende o spegne il contapassi; se serve chiede il permesso */
+    @JavascriptInterface
+    public void setAutoSteps(boolean on) {
+      runOnUiThread(() -> {
+        if (!on) { Steps.setEnabled(MainActivity.this, false); return; }
+        if (Build.VERSION.SDK_INT >= 29 && !Steps.permitted(MainActivity.this)) {
+          Status.prefs(MainActivity.this).edit().putBoolean("askedSteps", true).apply();
+          requestPermissions(new String[] {Steps.PERM}, 6);
+          return;
+        }
+        Steps.setEnabled(MainActivity.this, true);
+        readSteps();
+        js("window.ifStepsPerm&&ifStepsPerm('" + stepsState() + "')");
+      });
+    }
+
+    @JavascriptInterface
+    public void openAppSettings() {
+      runOnUiThread(() -> {
+        try {
+          startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) { }
+      });
     }
 
     @JavascriptInterface
