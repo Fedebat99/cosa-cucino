@@ -1,5 +1,5 @@
 {
-const APPV='1.4';
+const APPV='1.4.1';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -956,7 +956,7 @@ REGOLE
 2. Ogni pasto ha uno "slot" tra: colazione, pranzo, cena, spuntino (spuntini di metà mattina, merende e dopocena sono "spuntino"). "nome" è il nome del pasto come nella scheda.
 3. Se la scheda cambia giorno per giorno, ogni giorno diventa un'opzione di quel pasto con il nome del giorno (es. "Lunedì"). Se propone menu alternativi (A/B, opzione 1/2), ogni menu è un'opzione. Se è un solo menu fisso, una sola opzione.
 4. Quando la scheda dice "in alternativa", "oppure", "a scelta tra", il primo alimento è la voce e gli altri vanno in "alt" con le quantità della scheda e "ai":false.
-5. Poi rendi il piano più vario: per ogni voce principale (non per condimenti, sale, spezie, acqua, caffè) aggiungi in "alt" fino a 3 alternative equivalenti dello stesso gruppo alimentare, con grammi ricalcolati per avere calorie e macronutrienti simili, con "ai":true. Esempi: pasta 80 g -> riso 80 g, pane 100 g; petto di pollo 150 g -> tacchino 150 g, merluzzo 200 g; yogurt greco 170 g -> fiocchi di latte 150 g. Scegli alimenti comuni in Italia e adatti a quel pasto. Al massimo 5 alternative per voce.
+5. Poi rendi il piano più vario: per ogni voce principale (non per condimenti, sale, spezie, acqua, caffè) aggiungi in "alt" da 3 a 5 alternative equivalenti dello stesso gruppo alimentare, con grammi ricalcolati per avere calorie e macronutrienti simili, con "ai":true. Esempi: pasta 80 g -> riso 80 g, pane 100 g; petto di pollo 150 g -> tacchino 150 g, merluzzo 200 g; yogurt greco 170 g -> fiocchi di latte 150 g. Scegli alimenti comuni in Italia e adatti a quel pasto. Al massimo 6 alternative per voce in tutto.
 6. Ogni voce e ogni alternativa ha "g" (peso in grammi come indicato nella scheda: crudo se la scheda indica il crudo) e kcal, proteine (p), carboidrati (c), grassi (f) calcolati per quella quantità con le tabelle CREA o USDA. Se la scheda usa unità come "1 vasetto", "2 fette", "1 cucchiaio", metti la dicitura in "q" e stima i grammi in "g".
 7. "kcal_dichiarate": le calorie giornaliere scritte nella scheda, se ci sono; altrimenti 0.
 8. "note": le indicazioni generali della scheda (acqua, condimenti del giorno, cotture, cose da evitare), in frasi brevi. Massimo 8.
@@ -969,7 +969,7 @@ function parsePlan(j){
   const meals=(Array.isArray(j.pasti)?j.pasti:[]).map(m=>({
     slot:SLOTS[norm(m.slot)]?norm(m.slot):'spuntino',name:String(m.nome||SLOTS[norm(m.slot)]||'Pasto').trim(),
     opts:(Array.isArray(m.opzioni)?m.opzioni:[]).map((o,oi)=>({name:String(o.nome||`Opzione ${oi+1}`).trim(),
-      items:(Array.isArray(o.voci)?o.voci:[]).map(v=>({...cleanItem(v),alt:(Array.isArray(v.alt)?v.alt:[]).map(a=>({...cleanItem(a),ai:a.ai!==false})).filter(a=>a.n).slice(0,5)})).filter(v=>v.n)
+      items:(Array.isArray(o.voci)?o.voci:[]).map(v=>({...cleanItem(v),alt:(Array.isArray(v.alt)?v.alt:[]).map(a=>({...cleanItem(a),ai:a.ai!==false})).filter(a=>a.n).slice(0,7)})).filter(v=>v.n)
     })).filter(o=>o.items.length)
   })).filter(m=>m.opts.length);
   return {at:today(),kd:num(j.kcal_dichiarate),notes:(Array.isArray(j.note)?j.note:[]).map(String).filter(Boolean).slice(0,8),meals};
@@ -1000,26 +1000,85 @@ $('#plango').addEventListener('click',()=>{
   });
 });
 /* vista del piano: tutto (dalle impostazioni) o un pasto (dalla Dieta), con le alternative da scegliere */
-let planSel={},planOnly=null;
-function openPlan(slot){planOnly=slot;planSel={};ccLoad();renderPlan();openLayer($('#sh-plan'));$('#sh-plan .sbox').scrollTop=0}
+let planSel={},planOnly=null,planTab={},moreBusy=false;
+function openPlan(slot){planOnly=slot;planSel={};planTab={};ccLoad();renderPlan();openLayer($('#sh-plan'));$('#sh-plan .sbox').scrollTop=0}
 function pick(mi,oi,ii){const it0=PLAN.meals[mi].opts[oi].items[ii],k=planSel[`${mi}-${oi}-${ii}`];return k>=0&&it0.alt[k]?it0.alt[k]:it0}
+/* giorno da mostrare: quello di oggi se le opzioni sono i giorni della settimana, altrimenti il primo */
+const WDAYS=['domenica','lunedi','martedi','mercoledi','giovedi','venerdi','sabato'];
+function tabOf(mi){
+  if(planTab[mi]!=null)return planTab[mi];
+  const m=PLAN.meals[mi],wd=WDAYS[pd(cur).getDay()],i=m.opts.findIndex(o=>norm(o.name).startsWith(wd));
+  return planTab[mi]=i>=0?i:0;
+}
+const tabName=n=>{const w=WDAYS.find(d=>norm(n).startsWith(d));return w?n.slice(0,3):n.replace(/\s*\(.*?\)\s*/g,'').trim()||n};
+const tabTag=n=>{const m=String(n).match(/\((.*?)\)/);return m?m[1]:''};
+/* voci che non ha senso sostituire: condimenti, acqua, verdure a piacere, pasto libero */
+const noAlt=x=>/sale|pepe|spezie|acqua|caff|t[eè]\b|tisan|aceto|verdur|libero/.test(norm(x.n))||/piacere/.test(norm(x.q))||num(x.kcal)<15;
 function renderPlan(){
   if(!PLAN){closeLayers(1);return}
   const ms=PLAN.meals.map((m,i)=>[m,i]).filter(([m])=>!planOnly||m.slot===planOnly);
   $('#plan-t').textContent=planOnly?`${SLOTS[planOnly]} dal piano`:'Il tuo piano';
-  const anyAi=ms.some(([m])=>m.opts.some(o=>o.items.some(x=>x.alt.some(a=>a.ai))));
   let h='';
-  if(!planOnly)h+=`<div class="qtot"><span><b>${it(r0(planKcal()))}</b> kcal al giorno</span><span>caricato il ${pd(PLAN.at).toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</span></div>${PLAN.notes.length?`<ul class="pnotes">${PLAN.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}`;
-  if(anyAi)h+=`<p class="plegend">Tocca un'alternativa per cambiarla. Quelle con ≈ le ha proposte l'AI con calorie simili: le altre sono del tuo nutrizionista.</p>`;
-  h+=ms.map(([m,mi])=>`${!planOnly||ms.length>1?`<div class="pmeal">${esc(m.name)}</div>`:''}${m.opts.map((o,oi)=>{
+  if(!planOnly)h+=`<div class="qtot"><span><b>${it(r0(planKcal()))}</b> kcal al giorno</span><span>caricato il ${pd(PLAN.at).toLocaleDateString('it-IT',{day:'numeric',month:'long'})}</span></div>${PLAN.notes.length?`<details class="pnotesd"><summary>Indicazioni del nutrizionista (${PLAN.notes.length})</summary><ul class="pnotes">${PLAN.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`;
+  const canMore=ms.some(([m])=>m.opts.some(o=>o.items.some(x=>!noAlt(x))));
+  h+=`<div class="pbar"><p class="plegend">Tocca un alimento qui sotto per cambiarlo. <b>≈</b> = proposta dall'AI con calorie simili.</p>${canMore?`<button type="button" class="pmore" id="pmore"${moreBusy?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true">${RIC.ai}</svg>${moreBusy?'Sto cercando…':'Più alternative'}</button>`:''}</div>`;
+  h+=ms.map(([m,mi])=>{
+    const oi=Math.min(tabOf(mi),m.opts.length-1),o=m.opts[oi];
+    const kcO=(op,i)=>itSum(op.items.map((x,ii)=>pick(mi,i,ii)),'kcal');
     const its=o.items.map((x,ii)=>pick(mi,oi,ii)),kc=itSum(its,'kcal');
-    return `<div class="popt"><div class="ph"><b>${m.opts.length>1?esc(o.name):esc(m.name)}</b><span>${it(r0(kc))} kcal</span></div>
-      ${o.items.map((x,ii)=>{const s=pick(mi,oi,ii),k=planSel[`${mi}-${oi}-${ii}`]??-1,hv=ccOn()?missingOf([{name:s.n,g:s.g,q:s.q}]):null;return `<div class="pit"><div><b>${esc(s.n)}${hv?(hv.length?'<i class="have n">manca</i>':'<i class="have y">in casa</i>'):''}</b><small>${gTxt(s)} · ${it(r0(s.kcal))} kcal</small></div>${x.alt.length?`<div class="palts">${[x,...x.alt].map((a,ai)=>`<button type="button" data-alt="${mi}:${oi}:${ii}:${ai-1}" aria-pressed="${ai-1===k}">${a.ai&&ai?'≈ ':''}${esc(a.n)} ${a.q?esc(a.q):it(num(a.g))+' g'}</button>`).join('')}</div>`:''}</div>`}).join('')}
-      <button type="button" class="btn-main" data-plan-log="${mi}-${oi}">Segna nel diario${planOnly?'':` (${SLOTS[m.slot].toLowerCase()})`}</button>
-      ${ccOn()?(()=>{const ms=missingOf(o.items.map((x,ii)=>{const s=pick(mi,oi,ii);return {name:s.n,g:s.g,q:s.q}}));return ms.length?`<button type="button" class="btn-ghost wide shopbtn" data-plan-shop="${mi}-${oi}">${ms.length===1?'Manca 1 ingrediente':'Mancano '+ms.length+' ingredienti'}: aggiungili alla spesa</button>`:'<p class="allin">Hai tutto in casa per questo pasto</p>'})():''}</div>`}).join('')}`).join('');
+    const miss=ccOn()?missingOf(its.map(s=>({name:s.n,g:s.g,q:s.q}))):null;
+    const tabs=m.opts.length>1?`<div class="ptabs" role="tablist" aria-label="${esc(m.name)}">${m.opts.map((op,i)=>`<button type="button" role="tab" data-tab="${mi}:${i}" aria-selected="${i===oi}"><b>${esc(tabName(op.name))}</b><span>${tabTag(op.name)?esc(tabTag(op.name)):it(r0(kcO(op,i)))+' kcal'}</span></button>`).join('')}</div>`:'';
+    return `<section class="pmealbox">${!planOnly||ms.length>1?`<h4 class="pmeal">${esc(m.name)}</h4>`:''}${tabs}
+    <div class="popt">
+      <div class="ph"><b>${esc(m.opts.length>1?o.name:m.name)}</b><span>${it(r0(kc))} kcal</span></div>
+      ${miss?`<p class="pstock ${miss.length?'n':'y'}">${miss.length?`In casa ${its.length-miss.length} di ${its.length} · manca ${esc(miss.map(z=>z.m?z.m.n:z.x.name).join(', '))}`:'Hai tutto in casa'}</p>`:''}
+      ${o.items.map((x,ii)=>{const s=pick(mi,oi,ii),k=planSel[`${mi}-${oi}-${ii}`]??-1,hv=miss?miss.some(z=>z.x.name===s.n):null;
+        return `<div class="pit">
+          <div class="pit-h">${hv==null?'':`<i class="pdot ${hv?'n':'y'}" title="${hv?'manca':'in casa'}"></i>`}<span class="pit-n"><b>${esc(s.n)}</b><small>${gTxt(s)} · ${it(r0(s.kcal))} kcal${k>=0?` · <em>${s.ai?'≈ proposta AI':'alternativa del nutrizionista'}</em>`:''}</small></span></div>
+          ${x.alt.length?`<div class="palts" role="group" aria-label="Alternative a ${esc(x.n)}">${[x,...x.alt].map((a,ai)=>`<button type="button" class="${a.ai&&ai?'ai':''}" data-alt="${mi}:${oi}:${ii}:${ai-1}" aria-pressed="${ai-1===k}">${a.ai&&ai?'<i>≈</i>':''}${esc(a.n)} <small>${a.q?esc(a.q):it(num(a.g))+' g'}</small></button>`).join('')}</div>`:''}
+        </div>`}).join('')}
+      <div class="pfoot">
+        <button type="button" class="btn-main" data-plan-log="${mi}-${oi}">Segna nel diario · ${it(r0(kc))} kcal</button>
+        ${miss&&miss.length?`<button type="button" class="btn-ghost pshop" data-plan-shop="${mi}-${oi}">Aggiungi ${miss.length===1?'1 ingrediente':miss.length+' ingredienti'} alla spesa</button>`:''}
+      </div>
+    </div></section>`}).join('');
   $('#planview').innerHTML=h;
+  const t=$('#planview .ptabs [aria-selected=true]');if(t)t.scrollIntoView({block:'nearest',inline:'center'});
+}
+/* chiede all'AI altre alternative equivalenti per le voci del piano */
+async function moreAlts(){
+  if(moreBusy)return;
+  if(!getKey()){toast('Serve la chiave Gemini: inseriscila nelle impostazioni');return}
+  const uniq=[];
+  PLAN.meals.forEach(m=>m.opts.forEach(o=>o.items.forEach(x=>{if(!noAlt(x)&&!uniq.some(u=>norm(u.n)===norm(x.n)))uniq.push(x)})));
+  if(!uniq.length){toast('Non ci sono alimenti da sostituire');return}
+  needAi(async()=>{
+    moreBusy=true;renderPlan();
+    try{
+      const list=uniq.map((x,i)=>`${i}. ${x.n} ${x.q||num(x.g)+' g'} = ${r0(x.kcal)} kcal, P ${x.p} C ${x.c} G ${x.f}. Già presenti: ${x.alt.map(a=>a.n).join(', ')||'nessuna'}`).join('\n');
+      const p=`Sei un dietista. Per ogni alimento di questo piano alimentare proponi 4 alternative NUOVE ed equivalenti: stesso gruppo alimentare e stesso ruolo nel pasto, grammi ricalcolati per avere calorie e macronutrienti simili (entro il 10%). Alimenti comuni in Italia, facili da trovare. Non ripetere quelle già presenti né l'alimento stesso.
+ALIMENTI:
+${list}
+Per ogni alternativa: "g" in grammi, kcal, proteine p, carboidrati c, grassi f per quella quantità (tabelle CREA o USDA). Se ha senso un'unità (1 vasetto, 2 fette) mettila in "q". Nomi brevi in italiano.
+Rispondi SOLO con JSON valido: {"voci":[{"i":0,"alt":[{"nome":"","q":"","g":0,"kcal":0,"p":0,"c":0,"f":0}]}]}`;
+      const out=await askGemini(p,{max:16000,total:120000,per:70000,strong:true});
+      const j=JSON.parse(out.slice(out.indexOf('{'),out.lastIndexOf('}')+1));
+      let added=0;
+      (j.voci||[]).forEach(v=>{const u=uniq[num(v.i)];if(!u||!Array.isArray(v.alt))return;
+        const nu=v.alt.map(a=>({...cleanItem(a),ai:true})).filter(a=>a.n&&a.g>0&&norm(a.n)!==norm(u.n));
+        PLAN.meals.forEach(m=>m.opts.forEach(o=>o.items.forEach(x=>{if(norm(x.n)!==norm(u.n))return;
+          nu.forEach(a=>{if(x.alt.length<7&&!x.alt.some(b=>norm(b.n)===norm(a.n))){x.alt.push({...a});added++}})})));
+      });
+      if(!added)throw new Error('vuoto');
+      savePlan();toast(`Aggiunte ${added} alternative proposte dall'AI`);
+    }catch(e){toast(e instanceof SyntaxError||e.message==='vuoto'?'L\'AI non ha trovato nuove alternative. Riprova.':aiErr(e,'Non sono riuscito a cercare altre alternative.'))}
+    finally{moreBusy=false;if(layers.includes($('#sh-plan')))renderPlan()}
+  });
 }
 $('#planview').addEventListener('click',e=>{
+  if(e.target.closest('#pmore')){moreAlts();return}
+  const tb=e.target.closest('[data-tab]');
+  if(tb){const [mi,oi]=tb.dataset.tab.split(':').map(Number);planTab[mi]=oi;const y=$('#sh-plan .sbox').scrollTop;renderPlan();$('#sh-plan .sbox').scrollTop=y;return}
   const a=e.target.closest('[data-alt]');
   if(a){const [mi,oi,ii,k]=a.dataset.alt.split(':').map(Number);planSel[`${mi}-${oi}-${ii}`]=k;const y=$('#sh-plan .sbox').scrollTop;renderPlan();$('#sh-plan .sbox').scrollTop=y;return}
   const sb=e.target.closest('[data-plan-shop]');
