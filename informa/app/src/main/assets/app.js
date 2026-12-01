@@ -1,5 +1,5 @@
 {
-const APPV='1.4.1';
+const APPV='1.4.2';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -503,25 +503,73 @@ function aiErr(e,generic){
   if(e.status==='lungo')return 'La risposta era troppo lunga. Prova con meno pagine alla volta.';
   return generic+(e.status?` (codice ${e.status})`:'');
 }
-const aiPrompt=t=>`Sei un nutrizionista. Stima calorie e macronutrienti di quello che ho mangiato, scritto qui sotto.
+const aiPrompt=t=>`Sei un nutrizionista italiano molto preciso. Calcola calorie e macronutrienti di quello che ho mangiato, scritto qui sotto.
 COSA HO MANGIATO: ${t}
-Regole:
-- Separa ogni alimento o piatto in una voce.
-- Se la quantità non è indicata, usa una porzione standard italiana per un adulto (per esempio pasta 80-100 g crudi = 1 piatto, un filo d'olio = 5-10 g).
-- "g" è il peso della porzione come la si mangia (cotta e condita se è un piatto pronto).
-- Usa valori realistici delle tabelle nutrizionali (CREA, USDA). Conta l'olio e i condimenti.
-- Arrotonda kcal all'unità e i macronutrienti a 1 decimale.
-Rispondi SOLO con JSON valido: {"voci":[{"nome":"nome breve in italiano","g":0,"kcal":0,"p":0,"c":0,"f":0}]}`;
+COME LEGGERE IL TESTO
+- Il testo può essere scritto senza accenti o senza apostrofi, o con errori di battitura: interpretalo come farebbe una persona (es. "pasta al fume" = pasta al fumè, "allamatriciana" = all'amatriciana, "caffe" = caffè). Nei nomi che scrivi usa l'italiano corretto, con accenti e apostrofi.
+- Pasta, riso, cereali, couscous, farro, orzo, legumi secchi e farina: i grammi che scrivo sono SEMPRE il peso da CRUDO, prima della cottura, a meno che io scriva esplicitamente "cotta" o "cotto". Esempio: "pasta al pomodoro 120 g" = 120 g di pasta cruda (circa 424 kcal) PIÙ il condimento.
+- Se scrivo i grammi di un piatto di pasta o riso, quei grammi sono della pasta o del riso crudi: il condimento si aggiunge in più, nelle quantità tipiche della ricetta casalinga italiana per quella quantità di pasta.
+- Carne, pesce e verdure: i grammi sono da crudo, salvo che io scriva cotto/cotta.
+- Se la quantità non c'è, usa una porzione standard italiana per un adulto (pasta 80-100 g crudi, un filo d'olio 10 g).
+COME CALCOLARE
+- Scomponi ogni piatto nei suoi ingredienti reali, con i grammi di ciascuno (per esempio la pasta al fumè ha pasta, panna da cucina, prosciutto cotto, passata di pomodoro, burro o olio, parmigiano). Conta SEMPRE olio, burro, panna, formaggio grattugiato, zucchero e salse.
+- Per ogni ingrediente indica i valori per 100 g dalle tabelle CREA o USDA, nello stato giusto (crudo o cotto): kcal100, p100 (proteine), c100 (carboidrati), f100 (grassi). Valori di riferimento: pasta di semola cruda 353 kcal, riso crudo 358, pane 270, olio 900, burro 717, panna da cucina 205, parmigiano 392, prosciutto cotto 180, petto di pollo crudo 100, zucchero 392.
+- Controlla che kcal100 sia coerente con 4×proteine + 4×carboidrati + 9×grassi.
+- "g" della voce: il peso che ho scritto io (per la pasta, quello da crudo); se non ho scritto niente, il peso totale della porzione. "base": a cosa si riferisce, in 2-3 parole (es. "pasta cruda", "porzione").
+Rispondi SOLO con JSON valido:
+{"voci":[{"nome":"Pasta al fumè","g":120,"base":"pasta cruda","ingredienti":[{"nome":"pasta di semola","crudo":true,"g":120,"kcal100":353,"p100":12.5,"c100":72,"f100":1.5}]}]}`;
+/* valori della banca dati per un ingrediente, se lo conosco: stesso alimento e stesso stato (crudo, cotto, integrale...) */
+const ARTW=['di','del','della','dei','delle','d','al','alla','allo','ai','agli','con','e','in','da','il','la','lo','le','gli','i','un','una','tipo','bio','fresco','fresca','freschi','fresche'];
+const QUALW=['cott','integral','uov','light','magr','sgrassat','affumicat','fritt','arrost','grigliat','lessat','sott','scremat','zuccherat','dolc','vegetal','soi','cocc','mandorl','aven','ris','arachid','cacao','nocciol','sciropp','condit','precott','surgel','in'];
+const stemsS=s=>norm(s).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w&&!ARTW.includes(w)&&!/^crud/.test(w)).map(stemW);
+function localFood(n,crudo){
+  let best=null,bs=99;const B=stemsS(n);if(!B.length)return null;
+  window.IF_FOODS.forEach(f=>{
+    const par=(f[0].match(/\((.*?)\)/)||[])[1]||'',raw=/crud/i.test(par);
+    if(/cott|condit/i.test(par))return;if(crudo===false&&(raw||['Carne','Pesce','Cereali','Legumi','Verdure'].includes(f[7])))return;
+    const A=stemsS(f[0].replace(/\(.*?\)/g,' '));if(!A.length)return;
+    const [sh,lo]=A.length<=B.length?[A,B]:[B,A];
+    if(!sh.every(w=>lo.includes(w)))return;
+    const extra=lo.filter(w=>!sh.includes(w));
+    if(extra.some(w=>QUALW.some(q=>w.startsWith(q))))return;
+    if(extra.length<bs){bs=extra.length;best=f}
+  });
+  return best;
+}
+/* calcolo io le calorie dagli ingredienti: valori della banca dati quando li ho, controllo di coerenza con i macronutrienti */
+function fromIngredients(v){
+  const ing=(Array.isArray(v.ingredienti)?v.ingredienti:[]).filter(x=>x&&x.nome&&num(x.g)>0);
+  if(!ing.length)return null;
+  const tot={kcal:0,p:0,c:0,f:0},list=[];
+  ing.forEach(x=>{
+    const crudo=x.crudo===true?true:x.crudo===false?false:null;
+    const lf=localFood(String(x.nome),crudo);
+    let k=num(x.kcal100),p=num(x.p100),c=num(x.c100),f=num(x.f100);
+    if(lf){k=lf[1];p=lf[2];c=lf[3];f=lf[4]}
+    else{const m=4*p+4*c+9*f;if(m>0&&(!(k>0)||Math.abs(k-m)/Math.max(k,m)>0.2))k=m}
+    const g=num(x.g),q=g/100;tot.kcal+=k*q;tot.p+=p*q;tot.c+=c*q;tot.f+=f*q;
+    list.push({n:String(x.nome),g,crudo});
+  });
+  return {...tot,ings:list};
+}
 let aiItems=[];
+{const h=document.querySelector('#sh-food [data-pane=ai] .hint');if(h)h.textContent='Scrivi cosa hai mangiato, con le quantità se le sai. Per pasta, riso e legumi secchi i grammi sono da crudi: il condimento lo aggiungo io. Gemini scompone il piatto negli ingredienti e calcola le calorie.'}
+/* tastiera: accenti, apostrofi e correzione automatica */
+['#aitxt','#plantxt'].forEach(id=>{const el=$(id);if(el){el.setAttribute('lang','it');el.setAttribute('spellcheck','true');el.setAttribute('autocorrect','on');el.setAttribute('autocapitalize','sentences');el.setAttribute('autocomplete','off')}});
 $('#aigo').addEventListener('click',()=>{
-  const t=$('#aitxt').value.trim();if(!t){$('#aitxt').focus();return}
+  const t=$('#aitxt').value.replace(/[’‘`´]/g,"'").trim();if(!t){$('#aitxt').focus();return}
   if(!getKey()){$('#aist').innerHTML='Serve la chiave Gemini: inseriscila nelle impostazioni, sezione «Intelligenza artificiale».';return}
   needAi(async()=>{
     const b=$('#aigo');b.disabled=true;b.textContent='Sto calcolando…';$('#aist').textContent='';$('#aires').innerHTML='';
     const t0=Date.now();
     try{
-      const txt=await askGemini(aiPrompt(t));const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
-      aiItems=(j.voci||[]).filter(x=>x&&x.nome&&num(x.g)>0).map(x=>({name:String(x.nome),g:num(x.g),kcal:num(x.kcal),p:num(x.p),c:num(x.c),f:num(x.f),base:num(x.g)}));
+      const txt=await askGemini(aiPrompt(t),{max:8000,total:45000,per:25000});const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
+      aiItems=(j.voci||[]).filter(x=>x&&x.nome).map(x=>{
+        const fi=fromIngredients(x);
+        const g=num(x.g)||(fi?fi.ings.reduce((s,y)=>s+y.g,0):0);
+        return fi?{name:String(x.nome),g,base:String(x.base||''),kcal:fi.kcal,p:fi.p,c:fi.c,f:fi.f,ings:fi.ings}
+          :{name:String(x.nome),g,base:String(x.base||''),kcal:num(x.kcal),p:num(x.p),c:num(x.c),f:num(x.f),ings:[]};
+      }).filter(x=>x.g>0&&x.kcal>0);
       if(!aiItems.length)throw new Error('vuoto');
       $('#aist').textContent=`Stima pronta in ${Math.round((Date.now()-t0)/1000)} s. Controlla i grammi: le calorie si aggiornano da sole.`;
       renderAi();
@@ -530,17 +578,20 @@ $('#aigo').addEventListener('click',()=>{
     }finally{b.disabled=false;b.textContent='Stima con l\'AI'}
   });
 });
+const aiPantry=x=>(x.ings.length?x.ings.map(y=>pantryOf(y.n)):[pantryOf(x.name)]).filter(Boolean);
+const ingTxt=x=>x.ings&&x.ings.length?x.ings.map(y=>`${y.n} ${it(r0(y.g))} g${y.crudo?' crudi':''}`).join(' · '):'';
 function renderAi(){
   const tot=aiItems.reduce((s,x)=>s+x.kcal,0);
-  $('#aires').innerHTML=`<div class="ares">${aiItems.map((x,i)=>`<div class="aitem" data-i="${i}"><span><b>${esc(x.name)}</b><small>${it(r0(x.kcal))} kcal · P ${it(x.p,1)} · C ${it(x.c,1)} · G ${it(x.f,1)}</small></span><label class="qin"><input type="number" inputmode="decimal" min="1" step="any" value="${r0(x.g)}" aria-label="Grammi di ${esc(x.name)}" data-ag><span>g</span></label><button type="button" class="del" data-adel aria-label="Togli ${esc(x.name)}">×</button></div>`).join('')}</div>
+  $('#aires').innerHTML=`<div class="ares">${aiItems.map((x,i)=>`<div class="aitem" data-i="${i}"><span><b>${esc(x.name)}</b><small>${it(r0(x.kcal))} kcal · P ${it(x.p,1)} · C ${it(x.c,1)} · G ${it(x.f,1)}</small>${x.ings.length?`<small class="aing">${esc(ingTxt(x))}</small>`:''}</span><label class="qin"><input type="number" inputmode="decimal" min="1" step="any" value="${r0(x.g)}" aria-label="Grammi di ${esc(x.name)}" data-ag><span>g</span>${x.base?`<em class="abase">${esc(x.base)}</em>`:''}</label><button type="button" class="del" data-adel aria-label="Togli ${esc(x.name)}">×</button></div>`).join('')}</div>
   <div class="qtot"><span><b>${it(r0(tot))}</b> kcal in tutto</span></div>
   <label class="mealsel">Pasto<select id="ai-meal">${MEALS.map(([k,l])=>`<option value="${k}"${k===addMeal?' selected':''}>${l}</option>`).join('')}</select></label>
-  ${ccOn()&&aiItems.some(x=>pantryOf(x.name))?`<label class="ccchk"><input type="checkbox" id="ai-use"${LK.use?' checked':''}><span><b>Togli dal magazzino di Cosa cucino</b><small>Nel magazzino: ${esc(aiItems.map(x=>pantryOf(x.name)).filter(Boolean).map(m=>m.n).join(', '))}</small></span></label>`:''}
+  ${ccOn()&&aiItems.some(x=>aiPantry(x).length)?`<label class="ccchk"><input type="checkbox" id="ai-use"${LK.use?' checked':''}><span><b>Togli dal magazzino di Cosa cucino</b><small>Nel magazzino: ${esc([...new Set(aiItems.flatMap(aiPantry).map(m=>m.n))].join(', '))}</small></span></label>`:''}
   <button type="button" class="btn-main" id="aiadd">Aggiungi ${aiItems.length===1?'la voce':'tutte le '+aiItems.length+' voci'}</button>`;
 }
 $('#aires').addEventListener('input',e=>{
   if(!e.target.matches('[data-ag]'))return;const i=+e.target.closest('.aitem').dataset.i,x=aiItems[i],g=num(e.target.value);if(!(g>0))return;
-  const f=g/x.g;x.kcal*=f;x.p*=f;x.c*=f;x.f*=f;x.g=g;
+  const f=g/x.g;x.kcal*=f;x.p*=f;x.c*=f;x.f*=f;x.g=g;x.ings.forEach(y=>y.g*=f);
+  const ai=e.target.closest('.aitem').querySelector('.aing');if(ai)ai.textContent=ingTxt(x);
   e.target.closest('.aitem').querySelector('small').textContent=`${it(r0(x.kcal))} kcal · P ${it(x.p,1)} · C ${it(x.c,1)} · G ${it(x.f,1)}`;
   $('#aires .qtot b').textContent=it(r0(aiItems.reduce((s,y)=>s+y.kcal,0)));
 });
@@ -549,7 +600,7 @@ $('#aires').addEventListener('click',e=>{
   if(e.target.closest('#aiadd')){
     const meal=$('#ai-meal').value,tot=aiItems.reduce((s,x)=>s+x.kcal,0);
     aiItems.forEach(x=>addFood(meal,{name:x.name,g:x.g,kcal:x.kcal,p:x.p,c:x.c,f:x.f,src:'ai'}));
-    const cc=ccAfterAdd(aiItems.map(x=>({name:x.name,g:x.g})),!!($('#ai-use')&&$('#ai-use').checked));
+    const cc=ccAfterAdd(aiItems.flatMap(x=>x.ings.length?x.ings.map(y=>({name:y.n,g:y.g})):[{name:x.name,g:x.g}]),!!($('#ai-use')&&$('#ai-use').checked));
     aiItems=[];$('#aires').innerHTML='';$('#aitxt').value='';$('#aist').textContent='';
     closeLayers(1);render();toast(`Aggiunte ${it(r0(tot))} kcal${cc}`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
   }
