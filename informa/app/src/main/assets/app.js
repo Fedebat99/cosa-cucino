@@ -1,5 +1,5 @@
 {
-const APPV='1.4.2';
+const APPV='1.4.3';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -493,6 +493,42 @@ async function askGemini(prompt,o={}){
   }
   const e=new Error('ai');e.status=last;throw e;
 }
+/* risposta veloce: chiedo a due modelli leggeri insieme e tengo la prima risposta valida */
+async function askFast(prompt,o={}){
+  const all=await models();
+  const ver=m=>parseFloat((String(m).match(/^gemini-(\d+(?:\.\d+)?)/)||[])[1]||'0');
+  const lite=all.filter(m=>/lite/.test(m)).sort((a,b)=>ver(b)-ver(a)),full=all.filter(m=>!/lite/.test(m)).sort((a,b)=>ver(a)-ver(b));
+  const order=[...new Set([...lite.slice(0,1),'gemini-2.5-flash-lite',...full.filter(m=>ver(m)>=2.5).slice(0,1),'gemini-2.5-flash',...lite.slice(1),...full])].filter(m=>all.includes(m)||/^gemini-2\.5-flash/.test(m));
+  const dl=Date.now()+(o.total||30000);let last=null;
+  const one=(m,ctl)=>{
+    const think=m=>{const v=ver(m);if(v>=2.5&&v<3)return {thinkingBudget:0};if(v>=3)return {thinkingLevel:'minimal'};return null};
+    const body=th=>JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.1,maxOutputTokens:o.max||4096,...(th?{thinkingConfig:th}:{})}});
+    const req=th=>fetch(API+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:body(th)});
+    return (async()=>{
+      let r=await req(think(m));
+      if(r.status===400&&think(m)){const t=await r.clone().text();if(/think/i.test(t))r=await req(null)}
+      if(!r.ok){if(r.status===404)store.set('if-models',(store.get('if-models',[])||[]).filter(x=>x!==m));const t=await r.text();const e=new Error(r.status===400&&/api key|api_key/i.test(t)||r.status===401||r.status===403?'key':'ai');e.status=r.status;throw e}
+      const j=await r.json(),cd=j.candidates&&j.candidates[0],t=((cd&&cd.content&&cd.content.parts)||[]).map(p=>p.text||'').join('');
+      if(!t){const e=new Error('ai');e.status=cd&&cd.finishReason==='MAX_TOKENS'?'lungo':'vuota';throw e}
+      const v=o.check?o.check(t):t;store.set('if-okmodel',m);return v;
+    })();
+  };
+  for(let i=0;i<order.length&&Date.now()<dl-2000;i+=2){
+    const pair=order.slice(i,i+2),ctls=pair.map(()=>new AbortController());
+    const tm=setTimeout(()=>ctls.forEach(c=>c.abort()),Math.min(o.per||20000,dl-Date.now()));
+    try{
+      const v=await Promise.any(pair.map((m,k)=>one(m,ctls[k])));
+      ctls.forEach(c=>c.abort());clearTimeout(tm);return v;
+    }catch(agg){
+      clearTimeout(tm);
+      const errs=(agg&&agg.errors)||[agg];
+      const k=errs.find(e=>e&&e.message==='key');if(k)throw k;
+      last=errs.map(e=>e&&e.name==='AbortError'?'timeout':e&&e.status||'rete').find(x=>x===429)||errs.map(e=>e&&e.name==='AbortError'?'timeout':(e&&e.status)||'rete')[0];
+      if(last===429)await new Promise(res=>setTimeout(res,600));
+    }
+  }
+  const e=new Error('ai');e.status=last;throw e;
+}
 /* il motivo preciso per cui l'AI non ha risposto */
 const inApp=()=>location.hostname==='appassets.androidplatform.net';
 function aiErr(e,generic){
@@ -561,9 +597,10 @@ $('#aigo').addEventListener('click',()=>{
   if(!getKey()){$('#aist').innerHTML='Serve la chiave Gemini: inseriscila nelle impostazioni, sezione «Intelligenza artificiale».';return}
   needAi(async()=>{
     const b=$('#aigo');b.disabled=true;b.textContent='Sto calcolando…';$('#aist').textContent='';$('#aires').innerHTML='';
-    const t0=Date.now();
+    const t0=Date.now(),tk=setInterval(()=>{$('#aist').textContent=`Sto calcolando… ${Math.round((Date.now()-t0)/1000)} s`},1000);
     try{
-      const txt=await askGemini(aiPrompt(t),{max:8000,total:45000,per:25000});const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
+      const ck=x=>{const j=JSON.parse(x.slice(x.indexOf('{'),x.lastIndexOf('}')+1));if(!Array.isArray(j.voci)||!j.voci.length)throw new Error('vuoto');return j};
+      const j=await askFast(aiPrompt(t),{max:4096,total:40000,per:18000,check:ck});clearInterval(tk);
       aiItems=(j.voci||[]).filter(x=>x&&x.nome).map(x=>{
         const fi=fromIngredients(x);
         const g=num(x.g)||(fi?fi.ings.reduce((s,y)=>s+y.g,0):0);
@@ -575,9 +612,19 @@ $('#aigo').addEventListener('click',()=>{
       renderAi();
     }catch(e){
       $('#aist').textContent=aiErr(e,'Non sono riuscito a fare la stima. Riprova, magari descrivendo meglio le quantità.');
-    }finally{b.disabled=false;b.textContent='Stima con l\'AI'}
+    }finally{clearInterval(tk);b.disabled=false;b.textContent='Stima con l\'AI'}
   });
 });
+/* alimenti stimati dall'AI salvati tra «I miei alimenti»: valori per 100 g della quantità di riferimento */
+const aiSave=()=>store.get('if-aisave',true)!==false;
+function saveMine(items){
+  items.forEach(x=>{if(!(x.g>0))return;const s=100/x.g,lab=x.base?`1 porzione (${x.base})`:'1 porzione';
+    CF=[[x.name,x.kcal*s,x.p*s,x.c*s,x.f*s,Math.round(x.g),lab],...CF.filter(y=>norm(y[0])!==norm(x.name))]});
+  CF=CF.slice(0,300);store.set('if-cf',CF);
+}
+document.addEventListener('change',e=>{if(e.target.id==='ai-save'||e.target.id==='paisave'){store.set('if-aisave',e.target.checked)}});
+/* impostazione nella cartella «Intelligenza artificiale» */
+{const fi=document.querySelector('.fold[data-fold=ai] .fold-in');if(fi){const d=document.createElement('div');d.className='frow';d.innerHTML='<span>Salva i cibi stimati dall\'AI nei miei alimenti <small>Li ritrovi in «Cerca» con le stesse calorie, senza chiedere di nuovo all\'AI</small></span><label class="sw"><input type="checkbox" id="paisave"><span></span></label>';fi.appendChild(d)}}
 const aiPantry=x=>(x.ings.length?x.ings.map(y=>pantryOf(y.n)):[pantryOf(x.name)]).filter(Boolean);
 const ingTxt=x=>x.ings&&x.ings.length?x.ings.map(y=>`${y.n} ${it(r0(y.g))} g${y.crudo?' crudi':''}`).join(' · '):'';
 function renderAi(){
@@ -586,6 +633,7 @@ function renderAi(){
   <div class="qtot"><span><b>${it(r0(tot))}</b> kcal in tutto</span></div>
   <label class="mealsel">Pasto<select id="ai-meal">${MEALS.map(([k,l])=>`<option value="${k}"${k===addMeal?' selected':''}>${l}</option>`).join('')}</select></label>
   ${ccOn()&&aiItems.some(x=>aiPantry(x).length)?`<label class="ccchk"><input type="checkbox" id="ai-use"${LK.use?' checked':''}><span><b>Togli dal magazzino di Cosa cucino</b><small>Nel magazzino: ${esc([...new Set(aiItems.flatMap(aiPantry).map(m=>m.n))].join(', '))}</small></span></label>`:''}
+  <label class="ccchk savechk"><input type="checkbox" id="ai-save"${aiSave()?' checked':''}><span><b>Salva nei miei alimenti</b><small>La prossima volta li trovi in «Cerca», senza chiedere all'AI</small></span></label>
   <button type="button" class="btn-main" id="aiadd">Aggiungi ${aiItems.length===1?'la voce':'tutte le '+aiItems.length+' voci'}</button>`;
 }
 $('#aires').addEventListener('input',e=>{
@@ -600,6 +648,7 @@ $('#aires').addEventListener('click',e=>{
   if(e.target.closest('#aiadd')){
     const meal=$('#ai-meal').value,tot=aiItems.reduce((s,x)=>s+x.kcal,0);
     aiItems.forEach(x=>addFood(meal,{name:x.name,g:x.g,kcal:x.kcal,p:x.p,c:x.c,f:x.f,src:'ai'}));
+    const sv=$('#ai-save')&&$('#ai-save').checked;if(sv)saveMine(aiItems);
     const cc=ccAfterAdd(aiItems.flatMap(x=>x.ings.length?x.ings.map(y=>({name:y.n,g:y.g})):[{name:x.name,g:x.g}]),!!($('#ai-use')&&$('#ai-use').checked));
     aiItems=[];$('#aires').innerHTML='';$('#aitxt').value='';$('#aist').textContent='';
     closeLayers(1);render();toast(`Aggiunte ${it(r0(tot))} kcal${cc}`);setTimeout(()=>burst($('#dsum .ring'),BRAND),120);
@@ -765,7 +814,7 @@ function segSet(sel,v){$$(sel+' button').forEach(b=>b.setAttribute('aria-pressed
 function fillSettings(){
   const f=$('#pform');['eta','alt','peso','bf','bmr'].forEach(k=>{f[k].value=P[k]??''});
   $('#gform').target.value=P.target??'';segSet('#psex',P.sex);segSet('#ppal',P.pal);segSet('#pgoal',P.goal);segSet('#prate',P.rate);
-  $('#peat').checked=!!P.eat;$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();renderNotif();renderLists();renderCC();
+  $('#peat').checked=!!P.eat;if($('#paisave'))$('#paisave').checked=aiSave();$('#pkey').value=getKey();$('#pkeymsg').textContent='';renderPlanBox();fillRes();renderNotif();renderLists();renderCC();
 }
 const LIM={eta:[14,100],alt:[120,230],peso:[30,300],bf:[3,60],bmr:[800,4000],target:[35,250]};
 function onField(e){
