@@ -98,7 +98,8 @@ public final class Status {
     /* con il contapassi del telefono ricalcolo passi e movimento anche ad app chiusa */
     double bmrF = o.optDouble("bmrF", -1);
     if (bmrF > 0) {
-      int auto = Steps.todayCount(c);
+      /* dopo "Azzera il giorno" conto solo i passi fatti da allora */
+      int auto = Math.max(0, Steps.todayCount(c) - (same ? o.optInt("stepsOff", 0) : 0));
       int n = same && o.optBoolean("stepsMan", false) ? steps : Math.max(steps, auto);
       steps = n;
       base = n > 0 ? bmrF * 1.2 : bmrF * o.optDouble("pal", 1.2);
